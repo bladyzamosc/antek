@@ -28,8 +28,19 @@ function minRect(P) {
   return best;
 }
 
+const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < ((P[j][0] - P[i][0]) * (z - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+
 export function buildParking(scene, MAP, avoid) {
   const lines = [], cars = [];
+  // budynki w siatce 30 m - auta i linie nie mogą wchodzić w budynek
+  const BC = 30, bgrid = new Map();
+  for (const b of MAP.buildings) {
+    if (b.t === 'roof') continue; // wiata - pod nią można stać
+    const P = b.p.map(W), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);
+    for (let gx = Math.floor(Math.min(...xs) / BC); gx <= Math.floor(Math.max(...xs) / BC); gx++)
+      for (let gz = Math.floor(Math.min(...zs) / BC); gz <= Math.floor(Math.max(...zs) / BC); gz++) { const k = gx + ',' + gz; if (!bgrid.has(k)) bgrid.set(k, []); bgrid.get(k).push(P); }
+  }
+  const inBuilding = (x, z) => (bgrid.get(Math.floor(x / BC) + ',' + Math.floor(z / BC)) || []).some((P) => inPoly(P, x, z));
   const lots = MAP.areas.filter((a) => a.k === 'parking');
   lots.forEach((lot, li) => {
     const P = lot.p.map(W), r = minRect(P);
@@ -43,9 +54,10 @@ export function buildParking(scene, MAP, avoid) {
     else { rows.push({ v0: r.v0, v1: r.v0 + 5.0, parallel: false }); rows.push({ v0: r.v1 - 5.0, v1: r.v1, parallel: false }); }
     for (const row of rows) {
       const step = row.parallel ? 5.6 : 2.5, n = Math.floor(L / step), off = (L - n * step) / 2;
-      for (let k = 0; k <= n; k++) { // linie między miejscami
-        const u = r.u0 + off + k * step;
-        lines.push([at(u, row.v0), at(u, row.v1)]);
+      for (let k = 0; k <= n; k++) { // linie między miejscami (tylko w obrysie parkingu, nie w budynku)
+        const u = r.u0 + off + k * step, l0 = at(u, row.v0), l1 = at(u, row.v1), m = [(l0[0] + l1[0]) / 2, (l0[1] + l1[1]) / 2];
+        if (!inPoly(P, ...m) || inBuilding(...m)) continue;
+        lines.push([l0, l1]);
       }
       for (let k = 0; k < n; k++) {
         const seed = li * 131 + k * 7 + (row.v0 > r.v0 ? 3 : 0);
@@ -54,6 +66,9 @@ export function buildParking(scene, MAP, avoid) {
         const [x, z] = at(u, v);
         if (avoid && avoid(x, z)) continue; // nie stawiamy aut na jezdni
         const rot = row.parallel ? Math.atan2(r.ux, r.uz) : Math.atan2(r.vx, r.vz) + (R(seed, 2) > 0.5 ? Math.PI : 0);
+        // środek w obrysie parkingu, a środek i narożniki auta (4,3 x 1,8 m) poza budynkami
+        const fx = Math.sin(rot), fz = Math.cos(rot), pts = [[0, 0], [2.1, 0.85], [2.1, -0.85], [-2.1, 0.85], [-2.1, -0.85]].map(([a2, b2]) => [x + fx * a2 + fz * b2, z + fz * a2 - fx * b2]);
+        if (!inPoly(P, x, z) || pts.some((q) => inBuilding(...q))) continue;
         cars.push({ x, z, rot, color: CAR_COLORS[Math.floor(R(seed, 3) * CAR_COLORS.length)], type: Math.floor(R(seed, 4) * 3) });
       }
     }
