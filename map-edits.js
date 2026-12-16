@@ -17,6 +17,10 @@ export const MAP_EDITS = [
   // uwagi 7 i 8: las - gęste drzewa, nie wjeżdżamy
   { type: 'forest', poly: [[-114.9, -206.4], [-291.3, -312.5], [-326, -332.7], [-301, -425.3], [-252.8, -402.1], [-166, -392.5], [-168.9, -357.8], [-108.1, -335.6]] },
   { type: 'forest', poly: [[963.1, 165.8], [1017.1, 0.9], [509, -162], [544.6, -318.2], [552.3, -412.7], [350.8, -340.4], [289.1, -364.5], [327.7, -527.5], [301.7, -567], [-115.8, -498.5], [-75.3, -396.3], [-62.8, -364.5], [-5.9, -343.3], [-14.6, -203.5], [50, -203.5], [146.4, -309.6], [183.1, -326], [291, -281.6], [369.1, -164.9], [329.6, -78.2]] },
+  // uwaga 10: kościół mormonów (Kościół Jezusa Chrystusa Świętych w Dniach Ostatnich, OSM 83698042) - biała wieża ze szpicem
+  { type: 'spire', building: 83698042, name: 'Kościół Jezusa Chrystusa Świętych w Dniach Ostatnich' },
+  // uwaga 11: Miejsce kaźni mieszkańców Woli - pomnik z tablicą (jak tablice Tchorka), znicze i kwiaty
+  { type: 'memorial', at: [-257.7, 448.5], text: ['MIEJSCE UŚWIĘCONE', 'MĘCZEŃSKĄ ŚMIERCIĄ', 'MIESZKAŃCÓW WOLI', 'SIERPIEŃ 1944'] },
 ];
 
 export const SHRUB_KIND = 13; // trees.js: KINDS[13] = duży krzew
@@ -173,6 +177,53 @@ export function buildEditFeatures(scene, MAP, nearestRoad) {
         const t = k * 4.6 / gl, px = gx + (bx - ax) * t, pz = gz + (bz - az) * t;
         const pil = new THREE.Mesh(new THREE.BoxGeometry(1.6, 7, 1.6), null); pil.position.set(px, 3.5, pz); pil.userData.brick = true; scene.add(pil);
       }
+    }
+  }
+  for (const e of MAP_EDITS) {
+    if (e.type === 'spire') { // wieża przy kościele: kwadratowa podstawa + smukły szpic
+      const b = MAP.buildings.find((q) => q.id === e.building); if (!b) continue;
+      const P = b.p.map(W), cx = P.reduce((a, p) => a + p[0], 0) / P.length, cz = P.reduce((a, p) => a + p[1], 0) / P.length;
+      // wieża przy najdalszym od środka narożniku budynku, lekko w środku obrysu
+      let far = P[0]; for (const p of P) if (Math.hypot(p[0] - cx, p[1] - cz) > Math.hypot(far[0] - cx, far[1] - cz)) far = p;
+      const tx = cx + (far[0] - cx) * 0.7, tz = cz + (far[1] - cz) * 0.7;
+      const white = new THREE.MeshLambertMaterial({ color: 0xf4f2ec });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(3.4, 12, 3.4), white); base.position.set(tx, 6, tz); scene.add(base);
+      const mid = new THREE.Mesh(new THREE.BoxGeometry(2.4, 4, 2.4), white); mid.position.set(tx, 14, tz); scene.add(mid);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(1.5, 14, 4), white); sp.rotation.y = Math.PI / 4; sp.position.set(tx, 23, tz); scene.add(sp);
+      const tex = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b3a55'; g.font = 'bold 44px "Segoe UI",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e.name, w / 2, h / 2); });
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.25), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+      const r = nearestRoad(cx, cz, 0, 60), ang = r ? Math.atan2(r.cx - cx, r.cz - cz) : 0;
+      sg.position.set(cx + Math.sin(ang) * 14, 1.6, cz + Math.cos(ang) * 14); sg.rotation.y = ang; scene.add(sg);
+      for (const k of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 0.15), new THREE.MeshLambertMaterial({ color: 0x8a8d91 })); leg.position.set(sg.position.x + Math.cos(ang) * k * 4.6, 0.8, sg.position.z - Math.sin(ang) * k * 4.6); scene.add(leg); }
+      for (const [a, b] of [[[-1.7, -1.7], [1.7, -1.7]], [[1.7, -1.7], [1.7, 1.7]], [[1.7, 1.7], [-1.7, 1.7]], [[-1.7, 1.7], [-1.7, -1.7]]]) edges.push([[tx + a[0], tz + a[1]], [tx + b[0], tz + b[1]], 'wieża kościoła']);
+    }
+    if (e.type === 'memorial') { // pomnik: kamienny mur z tablicą (krzyż + napis), plac z kostki, znicze i kwiaty
+      const [mx, mz] = W(e.at), r = nearestRoad(mx, mz, 0, 80), ang = r ? Math.atan2(r.cx - mx, r.cz - mz) : 0; // przodem do ulicy
+      const g = new THREE.Group(); g.position.set(mx, 0, mz); g.rotation.y = ang; scene.add(g);
+      const add = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); g.add(m); return m; };
+      add(new THREE.CylinderGeometry(6, 6, 0.12, 24), 0xbdbab3, 0, 0.1, 1);            // plac
+      add(new THREE.BoxGeometry(5, 2.6, 0.8), 0x5d6064, 0, 1.3, 0);                     // granitowy mur
+      add(new THREE.BoxGeometry(5.4, 0.25, 1.0), 0x4a4d51, 0, 2.7, 0);                  // daszek muru
+      const tex = canvasTex(512, 384, (c, w, h) => {
+        c.fillStyle = '#d8d2c2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8b8577'; c.lineWidth = 8; c.strokeRect(8, 8, w - 16, h - 16);
+        c.fillStyle = '#5a5246'; c.fillRect(w / 2 - 9, 30, 18, 90); c.fillRect(w / 2 - 38, 55, 76, 16);            // krzyż
+        c.font = 'bold 34px "Segoe UI",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        e.text.forEach((t, i) => c.fillText(t, w / 2, 160 + i * 52));
+      });
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.95), new THREE.MeshLambertMaterial({ map: tex }));
+      plaque.position.set(0, 1.45, 0.41); g.add(plaque);
+      for (let i = 0; i < 9; i++) { // znicze
+        const x = -2 + i * 0.5, z = 0.9 + (i % 2) * 0.35;
+        add(new THREE.CylinderGeometry(0.08, 0.09, 0.22, 8), i % 3 ? 0xc8102e : 0xf2f2f2, x, 0.27, z);
+        add(new THREE.SphereGeometry(0.05, 6, 4), 0xffc040, x, 0.42, z);
+      }
+      for (const x of [-1.2, 1.2]) { // wieńce biało-czerwone
+        add(new THREE.TorusGeometry(0.4, 0.12, 6, 16), 0x2f7a3a, x, 0.55, 0.55);
+        const rb = add(new THREE.BoxGeometry(0.16, 0.6, 0.02), 0xffffff, x - 0.05, 0.35, 0.62); rb.rotation.z = 0.2;
+        const rr = add(new THREE.BoxGeometry(0.16, 0.6, 0.02), 0xc8102e, x + 0.1, 0.35, 0.62); rr.rotation.z = -0.2;
+      }
+      const c = Math.cos(ang), s2 = Math.sin(ang), P = [[-2.7, -0.5], [2.7, -0.5], [2.7, 0.5], [-2.7, 0.5]].map(([x, z]) => [mx + x * c + z * s2, mz - x * s2 + z * c]);
+      for (let i = 0; i < 4; i++) edges.push([P[i], P[(i + 1) % 4], 'pomnik']);
     }
   }
   const brickTex = canvasTex(256, 256, (g, w, h) => {
