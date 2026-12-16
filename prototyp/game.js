@@ -11,6 +11,8 @@ import { loadLogos } from './logos.js';
 import { Missions } from './missions.js';
 import { Extras } from './extras.js';
 import { applyMapEdits, buildEditFeatures } from './map-edits.js';
+import { buildTraffic } from './traffic.js';
+import { buildTrams } from './trams.js';
 import { flyStars, loseStar, hop, dealIn } from './ui.js';
 
 // komunikaty na ekranie ładowania + chwila dla przeglądarki na odświeżenie ekranu między etapami
@@ -279,7 +281,10 @@ function distSeg(px, pz, a, b) {
   const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / l2));
   return Math.hypot(px - a[0] - t * dx, pz - a[1] - t * dz);
 }
+let traffic = null, trams = null; // ruch uliczny i tramwaje - ustawiane niżej
 function hitsBuilding(x, z, r) {
+  if (traffic && traffic.hit(x, z, r)) return 'auto';
+  if (trams && trams.hit(x, z, r)) return 'tramwaj';
   const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     const list = grid.get((cx + i) + ',' + (cz + j));
@@ -288,6 +293,8 @@ function hitsBuilding(x, z, r) {
   return false;
 }
 
+traffic = buildTraffic(scene, MAP); // ruch uliczny (traffic.js)
+trams = buildTrams(scene, window.TRAMS); // tory i tramwaje (trams.js, tram-data.js)
 await step('Sadzę drzewa…');
 // ---------- drzewa (gatunki z inwentaryzacji) ----------
 buildTrees(scene, MAP.trees, details.nearestRoad);
@@ -657,6 +664,8 @@ function update(dt) {
   penaltyT -= dt;
 
   details.update(state.x, state.z, dt);
+  traffic.update(dt, state.x, state.z);
+  trams.update(dt, state.x, state.z);
   missions.update(dt, clock.elapsedTime);
   car.position.set(state.x, ROAD_Y, state.z); // jezdnia leży 20 cm nad gruntem
   car.rotation.y = state.heading;
@@ -716,7 +725,7 @@ function loop() {
   extras.update(dt, t, stars, playing);
   if (bannerT > 0 && (bannerT -= dt) <= 0) bannerEl.classList.remove('show');
   if (playing && (mmT -= dt) <= 0) { drawMinimap(); mmT = 0.1; }
-  if (auto !== null) document.title = (window.__stats || '') + ` dbg x=${state.x.toFixed(1)} z=${state.z.toFixed(1)} v=${state.speed.toFixed(2)} t=${t.toFixed(1)} hit=${hitsBuilding(state.x, state.z, 1.5)}`;
+  if (auto !== null) document.title = (window.__stats || '') + ` dbg x=${state.x.toFixed(1)} z=${state.z.toFixed(1)} v=${state.speed.toFixed(2)} t=${t.toFixed(1)} hit=${hitsBuilding(state.x, state.z, 1.5)} tr=${traffic.cars.filter((c) => c.on).slice(0, 3).map((c) => c.x.toFixed(0) + ':' + c.z.toFixed(0) + '@' + c.v.toFixed(1)).join(',')}`;
   sky.update(camera, dt);
   updateChunks(camera);
   renderer.render(scene, camera);
