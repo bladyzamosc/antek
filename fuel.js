@@ -1,12 +1,12 @@
 // Paliwo / bateria (uwaga 21 z map_notes.json): prawdziwy bak i spalanie aut, wskaźnik na ekranie,
 // tankowanie na Shellu (minigra: trzymaj pistolet), Enyaq ładowany na ładowarce.
-// W grze spalanie jest razy GAME, żeby od czasu do czasu trzeba było tankować (pełny bak ~ 8-10 km jazdy).
+// W grze spalanie jest razy GAME, żeby od czasu do czasu trzeba było tankować (pełny bak ~ 30-40 km jazdy).
 export const FUEL_SPECS = {
   cupra: { tank: 55, use: 6.8, unit: 'l', what: 'benzyna', icon: '⛽' },   // Cupra Terramar 1.5 TSI
   audi: { tank: 75, use: 7.0, unit: 'l', what: 'diesel', icon: '⛽' },     // Audi Q5 2.0 TDI quattro
   skoda: { tank: 77, use: 17, unit: 'kWh', what: 'prąd', icon: '🔋' },     // Skoda Enyaq 85 (bateria netto)
 };
-const GAME = 100;
+const GAME = 25; // pełny bak w grze: Cupra ~32 km, Audi ~43 km, Enyaq ~18 km jazdy
 const css = `
 #fuelBox{position:fixed;z-index:6;left:20px;top:370px;display:none;flex-direction:column;align-items:flex-start;gap:3px;padding:6px 10px;font-weight:800;font-size:15px;cursor:pointer}
 body.playing #fuelBox{display:flex}
