@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Popraw kolory bloków</title>
+<link rel="stylesheet" href="../fonts/baloo.css">
+<style>
+  :root { --asfalt:#1F2A44; --taxi:#FFC83D; --zielone:#2DBE6C; --czerwone:#E8413C; --kreda:#FFFDF7; }
+  body { margin: 0; background: #9FDBFF; font-family: 'Baloo 2', system-ui, sans-serif; color: var(--asfalt); }
+  header { position: sticky; top: 0; z-index: 5; background: #9FDBFF; padding: 10px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; border-bottom: 4px solid var(--asfalt); }
+  h1 { margin: 0; font-size: 30px; }
+  .hint { font-size: 17px; font-weight: 600; max-width: 640px; line-height: 1.25; }
+  #status { margin-left: auto; font-weight: 800; font-size: 18px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 18px; padding: 16px; }
+  .card { background: var(--kreda); border: 4px solid var(--asfalt); border-radius: 20px; box-shadow: 0 6px 0 var(--asfalt); padding: 12px; }
+  .card.ok { border-color: var(--zielone); }
+  .card.skip { opacity: .55; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .addr { font-size: 22px; font-weight: 800; }
+  .meta { font-size: 14px; font-weight: 600; opacity: .7; }
+  .ph { position: relative; margin: 8px 0; cursor: crosshair; }
+  .ph canvas { width: 100%; display: block; border-radius: 12px; }
+  .ph .box { position: absolute; border: 3px dashed var(--czerwone); pointer-events: none; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .sw { width: 64px; height: 44px; border-radius: 10px; border: 3px solid var(--asfalt); }
+  .lbl { font-size: 14px; font-weight: 700; text-align: center; }
+  button { font: inherit; font-weight: 800; font-size: 17px; padding: 4px 14px; border-radius: 14px; border: 3px solid var(--asfalt); background: var(--kreda); box-shadow: 0 4px 0 var(--asfalt); cursor: pointer; }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--asfalt); }
+  button.on { background: var(--taxi); }
+  button.good { background: var(--zielone); color: var(--kreda); }
+  .mode { font-size: 15px; font-weight: 700; }
+  .pal { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .pal button { width: 40px; height: 34px; padding: 0; border-width: 3px; box-shadow: 0 3px 0 var(--asfalt); }
+  .prev { width: 150px; height: 86px; border: 3px solid var(--asfalt); border-radius: 10px; position: relative; overflow: hidden; }
+  .prev .win { position: absolute; width: 22px; height: 18px; background: linear-gradient(#5c7a93, #a9c3d6); border: 2px solid #eee; }
+  .prev .gr { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; }
+</style></head>
+<body>
+<header>
+  <h1>Popraw kolory bloków</h1>
+  <div class="hint">Najprościej: kliknij kolor z palety, który pasuje do bloku (najpierw „elewacja”, potem „parter”). Możesz też kliknąć w ścianę na zdjęciu (pipeta z korektą naświetlenia) i poprawić „Jaśniej/Ciemniej”. Jeśli zdjęcie pokazuje inny budynek - „Inne zdjęcie” albo sama paleta. Zapis automatyczny; w grze po odświeżeniu.</div>
+  <div id="status">Wczytuję…</div>
+</header>
+<main id="list"></main>
+<script>
+const statusEl = document.getElementById('status');
+let manual = {};
+const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+async function save() {
+  statusEl.textContent = 'Zapisuję…';
+  const r = await fetch('/save', { method: 'POST', body: JSON.stringify(manual) });
+  const j = await r.json();
+  statusEl.textContent = `Zapisano ✓ (kolory dla ${j.total} bloków, Twoich poprawek: ${Object.keys(manual).length})`;
+}
+(async () => {
+  const items = await (await fetch('tooldata.json')).json();
+  try { manual = await (await fetch('../facades_manual.json', { cache: 'no-store' })).json(); } catch { manual = {}; }
+  statusEl.textContent = `Bloków: ${items.length}. Najbliżej domu na górze.`;
+  const list = document.getElementById('list');
+  for (const it of items) {
+    const card = document.createElement('div'); card.className = 'card';
+    const cur = () => manual[it.id] || it.auto || {};
+    let pi = 0, mode = 'c';
+    card.innerHTML = `<div class="top"><div class="addr"></div><div class="meta"></div></div>
+      <div class="ph"><canvas></canvas><div class="box"></div></div>
+      <div class="row">
+        <div><div class="sw" data-k="c"></div><div class="lbl">elewacja</div></div>
+        <div><div class="sw" data-k="g"></div><div class="lbl">parter</div></div>
+        <span class="mode">Pipeta:</span><button class="m on" data-m="c">elewacja</button><button class="m" data-m="g">parter</button>
+        <button class="ok good">Dobrze ✓</button><button class="next">Inne zdjęcie</button><button class="skip">Pomiń</button>
+      </div>
+      <div class="pal"></div>
+      <div class="row"><div class="prev"></div><span class="mode">Tak będzie w grze</span>
+        <button class="lt">☀️ Jaśniej</button><button class="dk">🌙 Ciemniej</button></div>`;
+    card.querySelector('.addr').textContent = it.addr || 'Blok bez adresu';
+    card.querySelector('.meta').textContent = `${it.d} m od domu · ${Math.round(it.h)} m wysokości`;
+    const cv = card.querySelector('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), box = card.querySelector('.box');
+    // podgląd elewacji z oknami (jak w grze)
+    const prev = card.querySelector('.prev');
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) { const w = document.createElement('div'); w.className = 'win'; w.style.left = (10 + k * 35) + 'px'; w.style.top = (8 + r * 26) + 'px'; prev.appendChild(w); }
+    const gr = document.createElement('div'); gr.className = 'gr'; prev.appendChild(gr);
+    // paleta typowych kolorów elewacji
+    const PAL = [['#f6f4ef', 'biały'], ['#efe6d2', 'kremowy'], ['#e3dccb', 'beżowy'], ['#d8c6a3', 'piaskowy'], ['#d9d9d6', 'jasnoszary'], ['#a9abad', 'szary'],
+      ['#5d6166', 'grafitowy'], ['#3c3f44', 'ciemnoszary'], ['#b5653f', 'ceglasty'], ['#8a5a3c', 'drewno/brąz'], ['#f2d27a', 'żółty'], ['#e9a46a', 'pomarańczowy'],
+      ['#c9d8c2', 'zielonkawy'], ['#c3d3e0', 'niebieskawy'], ['#e8c9c4', 'różowawy']];
+    const palEl = card.querySelector('.pal');
+    for (const [hx, name] of PAL) { const b = document.createElement('button'); b.style.background = hx; b.title = name; b.onclick = () => setColor(hx); palEl.appendChild(b); }
+    const setColor = (hx) => {
+      const c = { ...(it.auto || {}), ...(manual[it.id] && !manual[it.id].skip ? manual[it.id] : {}) };
+      c[mode] = hx; delete c.skip; manual[it.id] = c; paint(); save();
+    };
+    const shift = (f) => {
+      const c = cur(), hx = c[mode] || c.c; if (!hx) return;
+      const v = [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16));
+      setColor(hex(...v.map((x) => Math.max(0, Math.min(255, f > 1 ? x + (255 - x) * (f - 1) : x * f)))));
+    };
+    card.querySelector('.lt').onclick = () => shift(1.25);
+    card.querySelector('.dk').onclick = () => shift(0.82);
+    const paint = () => {
+      const c = cur();
+      prev.style.background = c.c || '#ddd'; gr.style.background = c.g || c.c || '#ddd';
+      card.querySelector('.sw[data-k="c"]').style.background = c.c || 'repeating-linear-gradient(45deg,#ddd 0 6px,#fff 6px 12px)';
+      card.querySelector('.sw[data-k="g"]').style.background = c.g || c.c || '#fff';
+      card.classList.toggle('ok', !!manual[it.id] && !manual[it.id].skip);
+      card.classList.toggle('skip', !!manual[it.id]?.skip);
+    };
+    let expo = 1;
+    const exposure = () => expo;
+    const calcExposure = () => { // 97. percentyl jasności neutralnych pikseli -> ma wyjść ok. 245
+      const d = g.getImageData(0, 0, cv.width, cv.height).data, L = [];
+      for (let i = 0; i < d.length; i += 4 * 37) { const r = d[i], gg = d[i + 1], b = d[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); if (mx - mn < 25) L.push(mx); }
+      L.sort((a, b) => a - b); const p = L[Math.floor(L.length * 0.97)] || 245;
+      expo = Math.min(1.6, Math.max(1, 245 / p));
+    };
+    const load = () => {
+      const p = it.photos[pi % it.photos.length], img = new Image();
+      img.onload = () => {
+        cv.width = img.width; cv.height = img.height; g.drawImage(img, 0, 0); calcExposure();
+        const [x0, y0, x1, y1] = p.patch;
+        Object.assign(box.style, { left: x0 * 100 + '%', top: y0 * 100 + '%', width: (x1 - x0) * 100 + '%', height: (y1 - y0) * 100 + '%' });
+      };
+      img.src = 'mly/' + p.photo + '.jpg';
+    };
+    cv.addEventListener('click', (e) => {
+      const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * cv.width), y = Math.floor((e.clientY - r.top) / r.height * cv.height);
+      const d = g.getImageData(Math.max(0, x - 4), Math.max(0, y - 4), 9, 9).data;
+      let R = 0, G = 0, B = 0, n = 0; for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; n++; }
+      // korekta naświetlenia: pochmurne/ciemne zdjęcia zaniżają jasność - skalujemy tak, by jasne neutralne miejsca zdjęcia były białe
+      const k = exposure(), sat = (v) => Math.max(0, Math.min(255, v * k));
+      setColor(hex(sat(R / n), sat(G / n), sat(B / n)));
+    });
+    card.querySelectorAll('.m').forEach((b) => b.onclick = () => { mode = b.dataset.m; card.querySelectorAll('.m').forEach((q) => q.classList.toggle('on', q === b)); });
+    card.querySelector('.ok').onclick = () => { manual[it.id] = { ...cur() }; delete manual[it.id].skip; paint(); save(); };
+    card.querySelector('.next').onclick = () => { pi++; load(); };
+    card.querySelector('.skip').onclick = () => { manual[it.id] = { skip: true }; paint(); save(); };
+    list.appendChild(card); paint(); load();
+  }
+})();
+</script>
+</body></html>

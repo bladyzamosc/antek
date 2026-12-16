@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>Uwagi do mapy</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px "Segoe UI",sans-serif;display:flex;height:100vh;overflow:hidden;background:#eef0e8}
+#map{flex:1;position:relative}
+canvas{display:block;cursor:grab}
+canvas.draw{cursor:crosshair}
+#side{width:340px;background:#fff;border-left:1px solid #ccc;display:flex;flex-direction:column}
+#side h2{margin:0;padding:12px 14px 4px;font-size:17px}
+#help{padding:0 14px 10px;color:#555;line-height:1.4}
+#tools{display:flex;gap:6px;padding:0 14px 10px}
+button{font:inherit;padding:6px 10px;border:1px solid #999;border-radius:6px;background:#f6f6f6;cursor:pointer}
+button.on{background:#ffd34d;border-color:#c99a00;font-weight:600}
+#list{flex:1;overflow:auto;padding:0 10px 10px}
+.note{border:1px solid #ddd;border-radius:8px;padding:8px;margin-bottom:8px;cursor:pointer}
+.note:hover{border-color:#e8413c}
+.note b{color:#e8413c}
+.note .t{white-space:pre-wrap;margin:4px 0}
+.note small{color:#888}
+#editor{position:absolute;display:none;background:#fff;border:2px solid #e8413c;border-radius:10px;padding:10px;width:320px;box-shadow:0 6px 20px #0003;z-index:5}
+#editor textarea{width:100%;height:90px;font:inherit;margin:6px 0}
+#saveMsg{padding:8px 14px;border-top:1px solid #ddd;color:#2d8a4e;min-height:34px}
+#legend{position:absolute;left:10px;bottom:10px;background:#fffd;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.6}
+#legend i{display:inline-block;width:14px;height:10px;margin-right:4px;vertical-align:middle}
+</style></head>
+<body>
+<div id="map"><canvas id="cv"></canvas>
+  <div id="editor"><b>Co ma tu być?</b><textarea id="txt" placeholder="np. plac zabaw ze zjeżdżalnią, sklep Żabka, więcej drzew..."></textarea>
+    <button id="ok">Zapisz</button> <button id="cancel">Anuluj</button></div>
+  <div id="legend"><i style="background:#d9c8b4"></i>budynek <i style="background:#6d7178"></i>ulica <i style="background:#c9c7c1"></i>chodnik
+    <i style="background:#a9463c"></i>rower <i style="background:#93b36c"></i>trawa <i style="background:#6aa9d9"></i>woda</div>
+</div>
+<div id="side">
+  <h2>Uwagi do mapy</h2>
+  <div id="help">Przesuwaj mapę myszką, przybliżaj kółkiem.<br>
+    <b>Kształt</b>: klikaj kolejne rogi, zakończ dwuklikiem, Enterem albo klikając w pierwszy punkt (Esc = anuluj, Backspace = cofnij punkt).<br><b>Prostokąt</b>: przeciągnij. <b>Punkt</b>: kliknij w miejsce.<br>Potem wpisz, co ma się tam znajdować.</div>
+  <div id="tools"><button id="tMove" class="on">✋ Przesuwanie</button><button id="tPoly">✏️ Kształt</button><button id="tRect">▭ Prostokąt</button><button id="tPoint">📍 Punkt</button></div>
+  <div id="list"></div>
+  <div id="saveMsg"></div>
+</div>
+<script src="./map-data.js"></script>
+<script>
+const MAP = window.MAP;
+const ORIGIN_LAT = 52.2230676, ORIGIN_LON = 20.9387141; // jak w missions.js
+const ll = (lat, lon) => [(lon - ORIGIN_LON) * 111320 * Math.cos(ORIGIN_LAT * Math.PI / 180), (lat - ORIGIN_LAT) * 111132];
+const PLACES = [ // miejsca z misji (missions.js)
+  ['🏠 Dom (J. Kazimierza 50)', 0, 0], ['Jarek', ...ll(52.224422, 20.942034)], ['Kufloteka', ...ll(52.2243316, 20.9428973)],
+  ['Gabriel (50A)', ...ll(52.223303, 20.938188)], ['Paweł (Worcella 3A)', ...ll(52.222641, 20.940939)],
+  ['Hipszu (J. Kazimierza 28)', ...ll(52.225254, 20.944568)], ['Malwina i Marcin', ...ll(52.222327, 20.931939)],
+  ['Logopeda', ...ll(52.223544, 20.9464705)],
+];
+const AREA = { rail: '#cdbfae', dirt: '#c9b38f', grass: '#a9c584', flower: '#e3b5cc', wood: '#7fa86a', sand: '#efe0b0',
+  playground: '#f0cf8f', pitch: '#7cc39a', water: '#8bbbe3', parking: '#b5b8bc' };
+const PATH = { f: ['#c9c7c1', 2.4], c: ['#a9463c', 2.0], p: ['#d2c29c', 1.8], s: ['#d2d2cf', 2.2] };
+
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+let cx = 150, cy = 50, sc = 1.4; // środek widoku [m] i skala [px/m]
+{ const at = new URLSearchParams(location.search).get('at'); if (at) [cx, cy, sc] = at.split(',').map(Number); } // ?at=x,y,skala
+let tool = 'move', notes = [], drag = null, pending = null, sel = -1, poly = null, hover = null;
+
+const toS = (x, y) => [(x - cx) * sc + cv.width / 2, (cy - y) * sc + cv.height / 2];
+const toM = (px, py) => [(px - cv.width / 2) / sc + cx, cy - (py - cv.height / 2) / sc];
+
+function path(pts, close) {
+  g.beginPath();
+  pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  if (close) g.closePath();
+}
+function visible(pts) {
+  const [x0, y1] = toM(0, 0), [x1, y0] = toM(cv.width, cv.height);
+  for (const p of pts) if (p[0] > x0 - 50 && p[0] < x1 + 50 && p[1] > y0 - 50 && p[1] < y1 + 50) return true;
+  return false;
+}
+function draw() {
+  g.fillStyle = '#e3e6d6'; g.fillRect(0, 0, cv.width, cv.height);
+  for (const a of MAP.areas) if (visible(a.p)) { path(a.p, true); g.fillStyle = AREA[a.k] || AREA.grass; g.fill(); }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const p of MAP.paths) if (visible(p.p)) { const [c, w] = PATH[p.k] || PATH.f; path(p.p); g.strokeStyle = c; g.lineWidth = Math.max(1, w * sc); g.stroke(); }
+  for (const r of MAP.roads) if (visible(r.p)) { path(r.p); g.strokeStyle = '#6d7178'; g.lineWidth = Math.max(1.5, r.w * sc); g.stroke(); }
+  for (const b of MAP.buildings) if (visible(b.p)) { path(b.p, true); g.fillStyle = '#d9c8b4'; g.fill(); g.strokeStyle = '#9c8a76'; g.lineWidth = 1; g.stroke(); }
+  if (sc > 1.2) { g.fillStyle = '#2f7a2f'; for (const t of MAP.trees) { const [x, y] = toS(t[0], t[1]); if (x > 0 && y > 0 && x < cv.width && y < cv.height) { g.beginPath(); g.arc(x, y, Math.max(1.5, 1.6 * sc), 0, 7); g.fill(); } } }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (sc > 0.9) { g.font = '11px "Segoe UI"'; for (const p of MAP.pois) { const [x, y] = toS(p.x, p.y); if (x < 0 || y < 0 || x > cv.width || y > cv.height) continue;
+    g.fillStyle = '#1a5fa8'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); if (p.n && sc > 1.8) { g.fillStyle = '#123'; g.fillText(p.n, x, y - 9); } } }
+  g.font = 'bold 13px "Segoe UI"';
+  for (const [n, x0, y0] of PLACES) { const [x, y] = toS(x0, y0); g.fillStyle = '#e8413c'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
+    g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(n, x, y - 14); g.fillStyle = '#b0201b'; g.fillText(n, x, y - 14); }
+  notes.forEach((n, i) => drawNote(n, i === sel ? '#ffb000' : n.done ? '#2d8a4e' : '#e8413c', i + 1));
+  if (drag && drag.rect) drawNote({ x0: drag.x0, y0: drag.y0, x1: drag.x1, y1: drag.y1 }, '#e8413c');
+  if (pending) drawNote(pending, '#e8413c', notes.length + 1);
+  if (poly) { // kształt w trakcie rysowania
+    path(hover ? [...poly, hover] : poly); g.strokeStyle = '#e8413c'; g.lineWidth = 3; g.setLineDash([8, 5]); g.stroke(); g.setLineDash([]);
+    poly.forEach((p, i) => { const [x, y] = toS(...p); g.fillStyle = i ? '#fff' : '#e8413c'; g.beginPath(); g.arc(x, y, i ? 4 : 7, 0, 7); g.fill(); g.strokeStyle = '#e8413c'; g.lineWidth = 2; g.stroke(); });
+  }
+  // podziałka
+  const m = sc > 3 ? 20 : sc > 1 ? 50 : sc > 0.4 ? 100 : 500;
+  g.fillStyle = '#222'; g.fillRect(cv.width - 30 - m * sc, cv.height - 20, m * sc, 4); g.font = '12px "Segoe UI"'; g.fillText(m + ' m', cv.width - 30 - m * sc / 2, cv.height - 32);
+}
+function center(n) {
+  if (n.poly) return [n.poly.reduce((a, p) => a + p[0], 0) / n.poly.length, n.poly.reduce((a, p) => a + p[1], 0) / n.poly.length];
+  return [(n.x0 + (n.x1 ?? n.x0)) / 2, (n.y0 + (n.y1 ?? n.y0)) / 2];
+}
+function drawNote(n, col, num) {
+  if (n.poly) {
+    path(n.poly, true); g.fillStyle = col + '33'; g.fill(); g.strokeStyle = col; g.lineWidth = 3; g.stroke();
+    if (num) { const [tx, ty] = toS(...n.poly[0]); g.fillStyle = col; g.beginPath(); g.arc(tx, ty, 11, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 12px "Segoe UI"'; g.fillText(num, tx, ty); }
+    return;
+  }
+  const [ax, ay] = toS(n.x0, n.y0), [bx, by] = toS(n.x1 ?? n.x0, n.y1 ?? n.y0);
+  g.strokeStyle = col; g.fillStyle = col + '33'; g.lineWidth = 3;
+  if (n.x1 === undefined) { g.beginPath(); g.arc(ax, ay, 9, 0, 7); g.fill(); g.stroke(); }
+  else { g.fillRect(ax, ay, bx - ax, by - ay); g.strokeRect(ax, ay, bx - ax, by - ay); }
+  if (num) { const tx = Math.min(ax, bx), ty = Math.min(ay, by); g.fillStyle = col; g.beginPath(); g.arc(tx, ty, 11, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 12px "Segoe UI"'; g.fillText(num, tx, ty); }
+}
+function resize() { cv.width = cv.parentElement.clientWidth; cv.height = cv.parentElement.clientHeight; draw(); }
+addEventListener('resize', resize);
+
+function setTool(t) { tool = t; poly = null; for (const [id, k] of [['tMove', 'move'], ['tPoly', 'poly'], ['tRect', 'rect'], ['tPoint', 'point']]) document.getElementById(id).classList.toggle('on', k === t); cv.classList.toggle('draw', t !== 'move'); }
+tMove.onclick = () => setTool('move'); tPoly.onclick = () => setTool('poly'); tRect.onclick = () => setTool('rect'); tPoint.onclick = () => setTool('point');
+
+cv.addEventListener('mousedown', (e) => {
+  if (pending) return;
+  const [x, y] = toM(e.offsetX, e.offsetY);
+  if (tool === 'poly') {
+    if (e.detail > 1) return; // dwuklik obsługuje dblclick
+    if (poly && poly.length >= 3) { const [fx, fy] = toS(...poly[0]); if (Math.hypot(fx - e.offsetX, fy - e.offsetY) < 10) { finishPoly(e.offsetX, e.offsetY); return; } }
+    (poly ||= []).push([+x.toFixed(1), +y.toFixed(1)]); draw(); return;
+  }
+  if (tool === 'move') drag = { px: e.offsetX, py: e.offsetY, cx, cy };
+  else if (tool === 'rect') drag = { rect: true, x0: x, y0: y, x1: x, y1: y };
+  else { pending = { x0: +x.toFixed(1), y0: +y.toFixed(1) }; openEditor(e.offsetX, e.offsetY); draw(); }
+});
+cv.addEventListener('dblclick', (e) => { if (tool === 'poly' && poly && poly.length >= 3) finishPoly(e.offsetX, e.offsetY); });
+function finishPoly(px, py) { pending = { poly }; poly = null; openEditor(px, py); draw(); }
+addEventListener('keydown', (e) => {
+  if (e.target === txt || !poly) return;
+  if (e.key === 'Escape') poly = null;
+  else if (e.key === 'Backspace') { poly.pop(); if (!poly.length) poly = null; }
+  else if (e.key === 'Enter' && poly.length >= 3) { const [px, py] = toS(...poly[poly.length - 1]); finishPoly(px, py); return; }
+  draw();
+});
+addEventListener('mousemove', (e) => {
+  if (tool === 'poly' && poly) { const r = cv.getBoundingClientRect(); hover = toM(e.clientX - r.left, e.clientY - r.top); draw(); }
+  if (!drag) return;
+  const r = cv.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+  if (drag.rect) { [drag.x1, drag.y1] = toM(ox, oy); }
+  else { cx = drag.cx - (ox - drag.px) / sc; cy = drag.cy + (oy - drag.py) / sc; }
+  draw();
+});
+addEventListener('mouseup', (e) => {
+  if (drag && drag.rect) {
+    const r = cv.getBoundingClientRect();
+    if (Math.abs(drag.x1 - drag.x0) * sc > 6 && Math.abs(drag.y1 - drag.y0) * sc > 6) {
+      pending = { x0: +Math.min(drag.x0, drag.x1).toFixed(1), y0: +Math.max(drag.y0, drag.y1).toFixed(1), x1: +Math.max(drag.x0, drag.x1).toFixed(1), y1: +Math.min(drag.y0, drag.y1).toFixed(1) };
+      openEditor(e.clientX - r.left, e.clientY - r.top);
+    }
+  }
+  drag = null; draw();
+});
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const [mx, my] = toM(e.offsetX, e.offsetY), k = Math.exp(-e.deltaY * 0.0015);
+  sc = Math.min(12, Math.max(0.15, sc * k));
+  const [nx, ny] = toM(e.offsetX, e.offsetY); cx += mx - nx; cy += my - ny; draw();
+}, { passive: false });
+
+function openEditor(px, py) {
+  editor.style.display = 'block';
+  editor.style.left = Math.min(px + 12, cv.width - 340) + 'px'; editor.style.top = Math.min(py + 12, cv.height - 170) + 'px';
+  txt.value = ''; txt.focus();
+}
+ok.onclick = () => { if (!txt.value.trim()) { txt.focus(); return; } pending.text = txt.value.trim(); pending.when = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  notes.push(pending); pending = null; editor.style.display = 'none'; save(); };
+cancel.onclick = () => { pending = null; editor.style.display = 'none'; draw(); };
+txt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ok.onclick(); if (e.key === 'Escape') cancel.onclick(); });
+
+function renderList() {
+  list.innerHTML = notes.length ? '' : '<p style="color:#888;padding:4px">Brak uwag - zaznacz coś na mapie.</p>';
+  notes.forEach((n, i) => {
+    const d = document.createElement('div'); d.className = 'note';
+    d.innerHTML = `<b>${i + 1}. ${n.poly ? '✏️ kształt' : n.x1 === undefined ? '📍 punkt' : '▭ prostokąt'}</b><div class="t"></div><small>${n.when || ''}${n.done ? ' · <span style="color:#2d8a4e">✅ wprowadzone</span>' : ''}</small> <button style="float:right;padding:2px 8px">Usuń</button>`;
+    d.querySelector('.t').textContent = n.text;
+    d.onclick = () => { sel = i; [cx, cy] = center(n); draw(); };
+    d.querySelector('button').onclick = (e) => { e.stopPropagation(); if (confirm('Usunąć uwagę ' + (i + 1) + '?')) { notes.splice(i, 1); sel = -1; save(); } };
+    list.appendChild(d);
+  });
+}
+async function save() {
+  renderList(); draw();
+  try {
+    const r = await fetch('/notes', { method: 'POST', body: JSON.stringify(notes, null, 1) });
+    saveMsg.textContent = r.ok ? `Zapisano (${notes.length}) ✔` : 'Błąd zapisu!';
+  } catch { saveMsg.textContent = 'Błąd zapisu - czy serwer działa?'; }
+}
+fetch('./map_notes.json?' + Date.now()).then((r) => (r.ok ? r.json() : [])).catch(() => []).then((n) => { notes = n; renderList(); resize(); });
+</script>
+</body></html>

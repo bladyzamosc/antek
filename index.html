@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Misja Jana Kazimierza!</title>
+<link rel="stylesheet" href="fonts/baloo.css">
+<style>
+  /* Zabawkowe miasto: interfejs jak naklejki - gruby granatowy kontur, twardy cień, okrągłe pismo */
+  :root {
+    --asfalt: #1F2A44;   /* kontury, tekst */
+    --taxi: #FFC83D;     /* gwiazdki, wybór */
+    --zielone: #2DBE6C;  /* jedź */
+    --czerwone: #E8413C; /* wstecz, ups */
+    --niebo: #9FDBFF;
+    --kreda: #FFFDF7;
+    --pop: cubic-bezier(.34, 1.56, .64, 1);
+  }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--niebo); touch-action: none;
+               font-family: 'Baloo 2', 'Segoe UI', system-ui, sans-serif; color: var(--asfalt); }
+  #game canvas { display: block; }
+
+  .sticker { background: var(--kreda); border: 4px solid var(--asfalt); border-radius: 22px; box-shadow: 0 6px 0 var(--asfalt); }
+  .press { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+  .press:active, .press.on { transform: translateY(4px); box-shadow: 0 2px 0 var(--asfalt); }
+  :focus-visible { outline: 4px dashed var(--asfalt); outline-offset: 4px; }
+
+  /* ---------- menu ---------- */
+  #menu { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 18px; padding: 16px 16px 90px; background: var(--niebo); overflow: hidden; }
+  #menu::after { /* ulica na dole ekranu */
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 74px; background:
+      linear-gradient(90deg, var(--kreda) 0 40px, transparent 40px 80px) 0 33px / 80px 8px repeat-x, #59606b;
+    border-top: 8px solid #d9d4c4; animation: road 1.6s linear infinite; }
+  @keyframes road { to { background-position: -80px 33px, 0 0; } }
+  #menu h1 { margin: 0; font-weight: 800; font-size: clamp(30px, 6vw, 58px); line-height: 1.05; text-align: center;
+             color: var(--kreda); -webkit-text-stroke: 3px var(--asfalt); paint-order: stroke fill; text-shadow: 0 5px 0 var(--asfalt); }
+  #cars { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; max-width: 1000px; }
+  .car-btn { width: 240px; padding: 10px 10px 14px; text-align: center; }
+  .car-btn:nth-child(1) { rotate: -2deg; } .car-btn:nth-child(2) { rotate: 1.5deg; } .car-btn:nth-child(3) { rotate: -1deg; }
+  .car-btn.sel { background: var(--taxi); }
+  .car-btn .thumb { width: 210px; height: 125px; display: block; margin: 0 auto; }
+  .car-btn b { display: block; font-size: 30px; font-weight: 800; line-height: 1; }
+  .car-btn small { display: block; font-size: 17px; font-weight: 600; opacity: .75; }
+
+  #colorStep { display: none; flex-direction: column; align-items: center; gap: 16px; }
+  #stage { position: relative; }
+  #stage::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 6%; height: 16%; border-radius: 50%; background: #1f2a4433; z-index: -1; }
+  #preview { width: min(560px, 82vw); max-height: 40vh; object-fit: contain; display: block; }
+  #swatches { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 820px; }
+  .swatch { width: 58px; height: 58px; border: 4px solid var(--asfalt); box-shadow: 0 5px 0 var(--asfalt); cursor: pointer;
+            border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transition: transform .25s var(--pop); }
+  .swatch.sel { transform: scale(1.22) rotate(-8deg); }
+  .menu-btns { display: flex; gap: 18px; align-items: center; }
+  .mbtn { padding: 8px 26px; font-size: 26px; font-weight: 800; }
+  .mbtn.go { background: var(--zielone); color: var(--kreda); font-size: 34px; padding: 8px 34px; }
+
+  /* ---------- ekran ładowania: tytuł gry + jadące autko ---------- */
+  #logo { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .3em; font-weight: 800; line-height: 1; text-align: center;
+          font-size: clamp(40px, 9vw, 96px); color: var(--taxi); -webkit-text-stroke: 4px var(--asfalt); paint-order: stroke fill;
+          text-shadow: 0 7px 0 var(--asfalt); transition: font-size .5s var(--pop), margin .5s; }
+  #logo .w { display: inline-flex; }
+  #logo .l { display: inline-block; animation: letterIn .55s var(--pop) backwards; }
+  @keyframes letterIn { from { transform: translateY(-80px) scale(.3) rotate(-25deg); opacity: 0; } }
+  #loadMsg { font-size: 26px; font-weight: 800; min-height: 36px; }
+  #loadCar { position: absolute; bottom: 52px; left: 0; z-index: 2; animation: drive 3.2s linear infinite; }
+  #loadCar svg { display: block; animation: bounceCar .35s ease-in-out infinite alternate; }
+  #loadCar .wheel { animation: spin .45s linear infinite; }
+  @keyframes drive { from { transform: translateX(-180px); } to { transform: translateX(calc(100vw + 20px)); } }
+  @keyframes bounceCar { to { transform: translateY(-4px) rotate(-1deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  body.loading #menuTitle, body.loading #cars, body.loading #colorStep { display: none !important; }
+  body:not(.loading) #loadMsg, body:not(.loading) #loadCar { display: none; }
+  body:not(.loading) #logo { font-size: clamp(26px, 4.5vw, 48px); -webkit-text-stroke-width: 3px; text-shadow: 0 4px 0 var(--asfalt); }
+
+  #credits { position: absolute; bottom: 80px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 600; opacity: .6; z-index: 3; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; top: 10px; left: 12px; z-index: 5; display: none; align-items: center; gap: 12px; }
+  #starBox { display: flex; align-items: center; gap: 4px; padding: 0 18px 0 10px; height: 60px; background: var(--taxi); font-size: 40px; font-weight: 800; }
+  #starBox .ico { font-size: 34px; }
+  #starBox.bump { animation: bump .45s var(--pop); }
+  #starBox.ouch { animation: ouch .45s; background: var(--czerwone); color: var(--kreda); }
+  @keyframes bump { 40% { transform: scale(1.25) rotate(-6deg); } }
+  @keyframes ouch { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  #speedBox { width: 64px; height: 64px; border-radius: 50%; background: var(--asfalt); color: var(--kreda); border: 4px solid var(--kreda);
+              display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .9; font-weight: 800; font-size: 24px; }
+  #speedBox small { font-size: 12px; font-weight: 600; }
+  #minimap { position: fixed; top: 10px; right: 10px; z-index: 5; display: none; width: 190px; height: 137px; border-radius: 20px; }
+  #banner { position: fixed; top: 14px; /* nad głową bohatera (#head: 84px) */ left: 50%; z-index: 6; translate: -50% 0; scale: .4; opacity: 0; pointer-events: none; text-align: center;
+            padding: 6px 30px; font-size: clamp(26px, 5vw, 44px); font-weight: 800; background: var(--kreda);
+            transition: scale .35s var(--pop), opacity .2s; }
+  #banner.show { scale: 1; opacity: 1; }
+
+  /* ---------- przyciski boczne i sterowanie ---------- */
+  .side { position: fixed; left: 12px; z-index: 5; width: 58px; height: 58px; border-radius: 50%; display: none;
+          align-items: center; justify-content: center; font-size: 28px; }
+  #bM { top: 84px; }
+  .ctl { position: fixed; z-index: 5; display: none; align-items: center; justify-content: center; touch-action: none;
+         font-size: 46px; font-weight: 800; }
+  #bL, #bR { width: 96px; height: 96px; border-radius: 50%; background: var(--taxi); bottom: 22px; }
+  #bL { left: 18px; } #bR { left: 132px; }
+  #bG { right: 22px; bottom: 22px; width: 96px; height: 150px; border-radius: 30px 30px 22px 22px; background: var(--zielone); color: var(--kreda); }
+  #bB { right: 136px; bottom: 22px; width: 86px; height: 104px; border-radius: 26px 26px 20px 20px; background: var(--czerwone); color: var(--kreda); }
+  #bH { right: 30px; bottom: 196px; width: 76px; height: 76px; border-radius: 50%; font-size: 34px; }
+  body.playing .ctl, body.playing #hud, body.playing .side { display: flex; }
+  body.playing #minimap { display: block; }
+  @media (pointer: fine) { body.playing .ctl { display: none; } }
+
+  /* latające gwiazdki i konfetti */
+  .boom { position: fixed; z-index: 29; pointer-events: none; padding: 0 14px; font-weight: 800; background: var(--taxi); transform: translate(-50%,-50%); white-space: nowrap; }
+  .fly { position: fixed; z-index: 30; font-size: 44px; pointer-events: none; left: 0; top: 0; }
+  .confetti { position: fixed; z-index: 30; width: 12px; height: 18px; pointer-events: none; top: -20px; border-radius: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body class="loading">
+<div id="game"></div>
+
+<div id="menu">
+  <div id="logo" aria-label="Misja Jana Kazimierza!"></div>
+  <div id="loadMsg">Wczytuję grę…</div>
+  <div id="loadCar" aria-hidden="true">
+    <svg viewBox="0 0 160 90" width="160" height="90">
+      <path d="M14 58 Q14 40 32 38 L50 20 Q56 14 66 14 L104 14 Q114 14 120 22 L134 38 Q150 40 150 56 L150 64 Q150 68 146 68 L18 68 Q14 68 14 64 Z" fill="#FFC83D" stroke="#1F2A44" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M56 22 L70 22 L70 38 L42 38 Z M78 22 L102 22 Q108 22 112 28 L120 38 L78 38 Z" fill="#9FDBFF" stroke="#1F2A44" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="146" cy="52" r="5" fill="#FFFDF7" stroke="#1F2A44" stroke-width="3"/>
+      <g class="wheel" style="transform-origin:44px 68px"><circle cx="44" cy="68" r="15" fill="#1F2A44"/><circle cx="44" cy="68" r="7" fill="#FFFDF7"/><rect x="42" y="56" width="4" height="24" fill="#1F2A44"/></g>
+      <g class="wheel" style="transform-origin:120px 68px"><circle cx="120" cy="68" r="15" fill="#1F2A44"/><circle cx="120" cy="68" r="7" fill="#FFFDF7"/><rect x="118" y="56" width="4" height="24" fill="#1F2A44"/></g>
+    </svg>
+  </div>
+  <h1 id="menuTitle">Którym autem jedziemy?</h1>
+  <div id="cars"></div>
+  <div id="colorStep">
+    <div id="stage"><img id="preview" alt=""></div>
+    <div id="swatches"></div>
+    <div class="menu-btns">
+      <div id="backBtn" class="mbtn sticker press" tabindex="0">Inne auto</div>
+      <div id="goBtn" class="mbtn go sticker press" tabindex="0">Jedziemy! 🚗</div>
+    </div>
+  </div>
+  <div id="credits">Mapa © współtwórcy OpenStreetMap (ODbL). Kolory budynków ze zdjęć Mapillary (CC BY-SA). Logotypy: Wikimedia Commons, Simple Icons.</div>
+</div>
+
+<div id="hud">
+  <div id="starBox" class="sticker"><span class="ico">⭐</span><span id="stars">0</span></div>
+  <div id="speedBox"><span id="speed">0</span><small>km/h</small></div>
+</div>
+<canvas id="minimap" class="sticker" width="380" height="274"></canvas>
+<div id="banner" class="sticker"></div>
+
+<div class="ctl sticker press" id="bL" aria-label="w lewo">◀</div>
+<div class="ctl sticker press" id="bR" aria-label="w prawo">▶</div>
+<div class="ctl sticker press" id="bG" aria-label="jedź">▲</div>
+<div class="ctl sticker press" id="bB" aria-label="wstecz">▼</div>
+<div class="ctl sticker press" id="bH" aria-label="klakson">📯</div>
+<div class="side sticker press" id="bM" aria-label="zmień auto">🚗</div>
+
+<script>
+  // tytuł gry: litery wskakują po kolei (raz, przy starcie)
+  (() => { const el = document.getElementById('logo'); let i = 0;
+    for (const word of 'Misja Jana Kazimierza!'.split(' ')) {
+      const w = document.createElement('span'); w.className = 'w';
+      for (const ch of word) { const l = document.createElement('span'); l.className = 'l'; l.textContent = ch; l.style.animationDelay = (i++ * 55) + 'ms'; w.appendChild(l); }
+      el.appendChild(w);
+    } })();
+</script>
+<script src="map-data.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
