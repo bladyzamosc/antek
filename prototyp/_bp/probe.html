@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><body><pre id="out"></pre><script>
+// Pomiar: dla pliku zwraca wiersze/kolumny "ciemnych" pikseli w podanych prostokątach
+const q = new URLSearchParams(location.search);
+const img = new Image();
+img.onload = () => {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, img.width, img.height).data;
+  const thr = +(q.get('thr') || 170);
+  const dark = (x, y) => { const i = (y * img.width + x) * 4; const r = d[i], gg = d[i + 1], b = d[i + 2]; return (r + gg + b) / 3 < thr && Math.max(r, gg, b) - Math.min(r, gg, b) < 60 || (r > 150 && gg < 90); };
+  const out = { w: img.width, h: img.height };
+  // side: x0,x1,y0,y1 -> dla każdej kolumny: najwyższy i najniższy ciemny piksel
+  const [sx0, sx1, sy0, sy1] = q.get('side').split(',').map(Number);
+  out.side = [];
+  for (let x = sx0; x <= sx1; x++) {
+    let top = -1, bot = -1;
+    for (let y = sy0; y <= sy1; y++) if (dark(x, y)) { if (top < 0) top = y; bot = y; }
+    out.side.push([x, top, bot]);
+  }
+  // front: x0,x1,y0,y1 -> dla każdego wiersza: skrajne ciemne piksele
+  const [fx0, fx1, fy0, fy1] = q.get('front').split(',').map(Number);
+  out.front = [];
+  for (let y = fy0; y <= fy1; y++) {
+    let l = -1, r = -1;
+    for (let x = fx0; x <= fx1; x++) if (dark(x, y)) { if (l < 0) l = x; r = x; }
+    out.front.push([y, l, r]);
+  }
+  document.getElementById('out').textContent = JSON.stringify(out);
+};
+img.src = q.get('f');
+</script></body></html>

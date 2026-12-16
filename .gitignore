@@ -1,0 +1,8 @@
+# sekrety
+.mapillary-token
+# duże/robocze: zrzuty ekranu i profile Chrome, pobrane surowe pliki, zdjęcia ulic z Mapillary, zdjęcia aut (cudze prawa)
+shots/
+downloads/
+prototyp/_bp/mly/
+cars/
+__pycache__/

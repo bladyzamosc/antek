@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}</style></head><body>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+import { makeCar } from './cars.js';
+const CARS = [{ brand: 'cupra', color: 0x8a8d91 }, { brand: 'audi', color: 0xd9dadc }, { brand: 'skoda', color: 0xd9dadc }];
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(1500, 900); document.body.appendChild(r.domElement);
+r.setScissorTest(true); r.setClearColor(0xffffff);
+const sc = new THREE.Scene();
+sc.add(new THREE.HemisphereLight(0xffffff, 0x999999, 2.6));
+const d = new THREE.DirectionalLight(0xffffff, 1.2); d.position.set(4, 6, 3); sc.add(d);
+CARS.forEach((c, i) => {
+  const car = makeCar(c); sc.add(car);
+  const views = [[[-10, 0.8, 0], 1000, 300], [[0, 0.8, 10], 380, 300], [[0, 0.8, -10], 380, 300]];
+  let x = 0;
+  views.forEach(([p, w, h], k) => {
+    const cam = new THREE.OrthographicCamera(-w / 200, w / 200, h / 200, -h / 200, 0.1, 50); // 100 px = 1 m
+    cam.position.set(...p); cam.lookAt(0, 0.8, 0);
+    const vx = [0, 1000, 1000][k], vy = k === 2 ? (2 - i) * 300 : (2 - i) * 300;
+    if (k === 2) return;
+    r.setViewport(vx, vy, w, h); r.setScissor(vx, vy, w, h); r.clear(); r.render(sc, cam);
+  });
+  sc.remove(car);
+});
+</script></body></html>

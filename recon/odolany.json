@@ -1,0 +1,616 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-15T19:11:06Z",
+    "timestamp_areas_base": "2026-12-15T14:06:35Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "relation",
+  "id": 11190892,
+  "bounds": {
+    "minlat": 52.2097541,
+    "minlon": 20.9146635,
+    "maxlat": 52.2315075,
+    "maxlon": 20.9614505
+  },
+  "tags": {
+    "admin_level": "10",
+    "boundary": "administrative",
+    "name": "Odolany",
+    "name:prefix": "obszar Miejskiego Systemu Informacji",
+    "type": "boundary",
+    "wikidata": "Q11796187",
+    "wikipedia": "pl:Odolany"
+  }
+},
+{
+  "type": "way",
+  "id": 4812218,
+  "bounds": {
+    "minlat": 52.2207449,
+    "minlon": 20.9274351,
+    "maxlat": 52.2211979,
+    "maxlon": 20.9293085
+  },
+  "tags": {
+    "cycleway:both": "no",
+    "highway": "residential",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 134805788,
+  "bounds": {
+    "minlat": 52.2252988,
+    "minlon": 20.9469037,
+    "maxlat": 52.2263158,
+    "maxlon": 20.9501751
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "parking:both": "separate",
+    "sidewalk": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 449462055,
+  "bounds": {
+    "minlat": 52.2224568,
+    "minlon": 20.9414344,
+    "maxlat": 52.2239415,
+    "maxlon": 20.9427190
+  },
+  "tags": {
+    "highway": "living_street",
+    "lit": "no",
+    "name": "Jana Kazimierza",
+    "parking:both": "no",
+    "surface": "paving_stones"
+  }
+},
+{
+  "type": "way",
+  "id": 479872208,
+  "bounds": {
+    "minlat": 52.2237566,
+    "minlon": 20.9427190,
+    "maxlat": 52.2239203,
+    "maxlon": 20.9432942
+  },
+  "tags": {
+    "highway": "living_street",
+    "name": "Jana Kazimierza",
+    "parking:left": "separate",
+    "parking:right": "no",
+    "surface": "paving_stones"
+  }
+},
+{
+  "type": "way",
+  "id": 544942097,
+  "bounds": {
+    "minlat": 52.2241271,
+    "minlon": 20.9431674,
+    "maxlat": 52.2248341,
+    "maxlon": 20.9454056
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 599388258,
+  "bounds": {
+    "minlat": 52.2216785,
+    "minlon": 20.9331709,
+    "maxlat": 52.2219643,
+    "maxlon": 20.9356930
+  },
+  "tags": {
+    "cycleway:left": "no",
+    "cycleway:right": "separate",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 645064322,
+  "bounds": {
+    "minlat": 52.2224568,
+    "minlon": 20.9421918,
+    "maxlat": 52.2231547,
+    "maxlon": 20.9445519
+  },
+  "tags": {
+    "highway": "living_street",
+    "lit": "yes",
+    "name": "Jana Kazimierza",
+    "parking:both": "separate",
+    "surface": "paving_stones"
+  }
+},
+{
+  "type": "way",
+  "id": 760736520,
+  "bounds": {
+    "minlat": 52.2211979,
+    "minlon": 20.9293085,
+    "maxlat": 52.2213983,
+    "maxlon": 20.9308081
+  },
+  "tags": {
+    "cycleway:left": "no",
+    "cycleway:right": "separate",
+    "highway": "residential",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991155316,
+  "bounds": {
+    "minlat": 52.2213983,
+    "minlon": 20.9308081,
+    "maxlat": 52.2214959,
+    "maxlon": 20.9316010
+  },
+  "tags": {
+    "cycleway:left": "no",
+    "cycleway:right": "separate",
+    "highway": "tertiary",
+    "lanes": "3",
+    "lanes:forward": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "turn:lanes:forward": "through|right",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991155337,
+  "bounds": {
+    "minlat": 52.2214959,
+    "minlon": 20.9316010,
+    "maxlat": 52.2215321,
+    "maxlon": 20.9319103
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "no",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991155338,
+  "bounds": {
+    "minlat": 52.2215321,
+    "minlon": 20.9319103,
+    "maxlat": 52.2215802,
+    "maxlon": 20.9323597
+  },
+  "tags": {
+    "cycleway:left": "no",
+    "cycleway:right": "separate",
+    "highway": "tertiary",
+    "lanes": "3",
+    "lanes:forward": "1",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "no",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "turn:lanes:backward": "left|through",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991155339,
+  "bounds": {
+    "minlat": 52.2215802,
+    "minlon": 20.9323597,
+    "maxlat": 52.2216317,
+    "maxlon": 20.9327897
+  },
+  "tags": {
+    "cycleway:left": "no",
+    "cycleway:right": "separate",
+    "highway": "tertiary",
+    "lanes": "4",
+    "lanes:forward": "3",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "turn:lanes:forward": "left|through|right",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991155340,
+  "bounds": {
+    "minlat": 52.2216317,
+    "minlon": 20.9327897,
+    "maxlat": 52.2216785,
+    "maxlon": 20.9331709
+  },
+  "tags": {
+    "cycleway:left": "no",
+    "cycleway:right": "separate",
+    "highway": "tertiary",
+    "lanes": "3",
+    "lanes:forward": "1",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "turn:lanes:backward": "left|through",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991155343,
+  "bounds": {
+    "minlat": 52.2219643,
+    "minlon": 20.9356930,
+    "maxlat": 52.2220265,
+    "maxlon": 20.9362122
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "3",
+    "lanes:backward": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "turn:lanes:backward": "left|through",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991155344,
+  "bounds": {
+    "minlat": 52.2220265,
+    "minlon": 20.9362122,
+    "maxlat": 52.2220497,
+    "maxlon": 20.9363737
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991155345,
+  "bounds": {
+    "minlat": 52.2220497,
+    "minlon": 20.9363737,
+    "maxlat": 52.2221999,
+    "maxlon": 20.9370300
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lanes:backward": "1",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:left": "no",
+    "parking:right": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "turn:lanes:forward": "left|through;right",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991163361,
+  "bounds": {
+    "minlat": 52.2221999,
+    "minlon": 20.9370300,
+    "maxlat": 52.2229838,
+    "maxlon": 20.9395145
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "no",
+    "sidewalk:both": "separate",
+    "smoothness": "excellent",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991163362,
+  "bounds": {
+    "minlat": 52.2229838,
+    "minlon": 20.9395145,
+    "maxlat": 52.2232449,
+    "maxlon": 20.9403464
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "3",
+    "lanes:backward": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:left": "no",
+    "parking:right": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "turn:lanes:backward": "left|through",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991163365,
+  "bounds": {
+    "minlat": 52.2232449,
+    "minlon": 20.9403464,
+    "maxlat": 52.2239415,
+    "maxlon": 20.9425723
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991163366,
+  "bounds": {
+    "minlat": 52.2239415,
+    "minlon": 20.9425723,
+    "maxlat": 52.2241271,
+    "maxlon": 20.9431674
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "3",
+    "lanes:backward": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "oneway": "no",
+    "parking:both": "separate",
+    "sidewalk:both": "separate",
+    "surface": "asphalt",
+    "turn:lanes:backward": "left|through",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991163371,
+  "bounds": {
+    "minlat": 52.2248341,
+    "minlon": 20.9454056,
+    "maxlat": 52.2251468,
+    "maxlon": 20.9464149
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "parking:left": "separate",
+    "parking:right": "no",
+    "sidewalk": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 991163372,
+  "bounds": {
+    "minlat": 52.2251468,
+    "minlon": 20.9464149,
+    "maxlat": 52.2252988,
+    "maxlon": 20.9469037
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "3",
+    "lanes:backward": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "parking:both": "separate",
+    "sidewalk": "separate",
+    "surface": "asphalt",
+    "turn:lanes:backward": "left|through",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+},
+{
+  "type": "way",
+  "id": 1098948952,
+  "bounds": {
+    "minlat": 52.2221836,
+    "minlon": 20.9421918,
+    "maxlat": 52.2224568,
+    "maxlon": 20.9424239
+  },
+  "tags": {
+    "highway": "living_street",
+    "lit": "yes",
+    "name": "Jana Kazimierza",
+    "parking:both": "no",
+    "surface": "paving_stones"
+  }
+},
+{
+  "type": "way",
+  "id": 1131957786,
+  "bounds": {
+    "minlat": 52.2263158,
+    "minlon": 20.9501751,
+    "maxlat": 52.2264304,
+    "maxlon": 20.9517815
+  },
+  "tags": {
+    "cycleway:left": "separate",
+    "cycleway:right": "no",
+    "highway": "tertiary",
+    "lanes": "2",
+    "lit": "yes",
+    "maxspeed": "30",
+    "name": "Jana Kazimierza",
+    "parking:left": "no",
+    "parking:right": "separate",
+    "sidewalk": "separate",
+    "surface": "asphalt",
+    "wikidata": "Q109712458",
+    "wikipedia": "pl:Ulica Jana Kazimierza w Warszawie"
+  }
+}
+
+  ]
+}

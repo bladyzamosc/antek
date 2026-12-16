@@ -1,0 +1,62 @@
+<!DOCTYPE html><html><body><pre id="out">...</pre><script>
+// Odczyt koloru elewacji z fragmentu zdjęcia: odrzuca niebo, zieleń, bardzo ciemne/jasne piksele, k-średnie (k=4), największa grupa.
+function rgb2hsv(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60 < 0 ? h * 60 + 360 : h * 60, mx ? d / mx : 0, mx / 255]; }
+// maska nieba: w każdej kolumnie od góry, dopóki piksel jest jasny i mało nasycony (albo niebieski)
+function skyTop(data, w, h) {
+  const top = new Int32Array(w);
+  for (let x = 0; x < w; x++) {
+    let y = 0;
+    for (; y < h; y++) { const i = (y * w + x) * 4, [hh, s, v] = rgb2hsv(data[i], data[i + 1], data[i + 2]);
+      const sky = (v > 0.68 && s < 0.22) || (hh > 185 && hh < 255 && s > 0.1 && v > 0.45);
+      if (!sky) break; }
+    top[x] = y;
+  }
+  return top;
+}
+let SKY = null;
+function analyze(data, w, h, rect) {
+  const [x0, y0, x1, y1] = rect, px = [];
+  const X0 = Math.floor(x0 * w), X1 = Math.floor(x1 * w), Y0 = Math.floor(y0 * h), Y1 = Math.floor(y1 * h);
+  let total = 0;
+  for (let y = Y0; y < Y1; y += 2) for (let x = X0; x < X1; x += 2) {
+    total++; if (y < SKY[x] + 3) continue; const i = (y * w + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+    const [hh, s, v] = rgb2hsv(r, g, b);
+    if (v < 0.16 || v > 0.97) continue;                                   // okna w cieniu, odblaski
+    if (hh > 190 && hh < 250 && s > 0.12 && v > 0.45) continue;            // niebo
+    if (hh > 65 && hh < 170 && s > 0.18) continue;                          // drzewa, trawa
+    px.push([r, g, b]);
+  }
+  if (px.length < 30) return null;
+  // k-średnie
+  let cent = [px[0], px[Math.floor(px.length / 3)], px[Math.floor(2 * px.length / 3)], px[px.length - 1]].map((c) => c.slice());
+  let lab = new Array(px.length).fill(0);
+  for (let it = 0; it < 10; it++) {
+    const sum = cent.map(() => [0, 0, 0, 0]);
+    px.forEach((p, i) => { let bi = 0, bd = 1e9; cent.forEach((c, k) => { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (d < bd) { bd = d; bi = k; } }); lab[i] = bi; const s = sum[bi]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; });
+    cent = sum.map((s, k) => (s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : cent[k]));
+  }
+  const cnt = cent.map((_, k) => lab.filter((l) => l === k).length);
+  const order = cent.map((c, k) => k).sort((a, b) => cnt[b] - cnt[a]);
+  const best = order[0], second = order[1];
+  const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  return { main: hex(cent[best]), share: +(cnt[best] / px.length).toFixed(2), valid: +(px.length / total).toFixed(2), accent: cnt[second] / px.length > 0.18 ? hex(cent[second]) : null };
+}
+(async () => {
+  const jobs = await (await fetch('jobs.json')).json();
+  const res = [];
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+  for (const j of jobs) {
+    try {
+      const img = new Image(); img.src = 'mly/' + j.photo + '.jpg'; await img.decode();
+      cv.width = img.width; cv.height = img.height; g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, img.width, img.height).data;
+      SKY = skyTop(d, img.width, img.height);
+      const a = analyze(d, img.width, img.height, j.patch), gr = analyze(d, img.width, img.height, j.ground);
+      res.push({ bid: j.bid, photo: j.photo, wall: j.wall, a, g: gr });
+    } catch (e) { res.push({ bid: j.bid, photo: j.photo, err: String(e).slice(0, 60) }); }
+  }
+  document.getElementById('out').textContent = 'gotowe ' + res.length;
+  await fetch('/result', { method: 'POST', body: JSON.stringify(res) });
+})();
+</script></body></html>
