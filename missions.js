@@ -7,6 +7,11 @@ import { confetti } from './ui.js';
 const ORIGIN_LAT = 52.2230676, ORIGIN_LON = 20.9387141; // dom (Jana Kazimierza 50) - jak w tools/build_map.py
 const toWorld = (lat, lon) => [(lon - ORIGIN_LON) * 111320 * Math.cos(ORIGIN_LAT * Math.PI / 180), -(lat - ORIGIN_LAT) * 111132];
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+// pytanie z jedną dobrą odpowiedzią: przy złej - podpowiedź i jeszcze raz (bez kary)
+async function ask(m, person, say, options, good, again = 'Hmm, to nie to. Spróbuj jeszcze raz!') {
+  let text = say;
+  for (;;) { const i = await m.talk(person, text, options); if (i === good) return; text = again; }
+}
 
 // ---------- OSOBY (photo: np. 'faces/mateusz.jpg') ----------
 export const P = {
@@ -23,6 +28,11 @@ export const P = {
   justyna: { name: 'Justyna', face: '👩', color: '#d63384' },
   babcia: { name: 'Starsza pani', face: '👵', color: '#b5838d' },
   alicja: { name: 'Alicja', face: '👩‍🦰', color: '#e17055' },
+  mechanik: { name: 'Pan mechanik', face: '🧑‍🔧', color: '#1f4ea3' },
+  wulkanizator: { name: 'Pan od opon', face: '👨‍🔧', color: '#111111' },
+  diagnosta: { name: 'Pani diagnosta', face: '👷‍♀️', color: '#c8102e' },
+  keggs: { name: 'Barman z Keggs', face: '🧑‍🍳', color: '#2a1a10' },
+  kazik: { name: 'Kazik', face: '👦', color: '#2dbe6c' },
   chlopaki: { name: 'Para chłopaków', face: '👬', color: '#0984e3' },
   rodzinka: { name: 'Szczęśliwa rodzinka z kotem', face: '👨‍👩‍👧', color: '#00b894' },
 };
@@ -37,6 +47,12 @@ export const PLACES = {
   hipsz: { lat: 52.225254, lon: 20.944568, label: 'Jana Kazimierza 28' },
   mm: { lat: 52.222327, lon: 20.931939, label: 'Malwina i Marcin, Jana Kazimierza 64A' },
   logopeda: { lat: 52.223544, lon: 20.9464705, label: 'Mali Mówcy - logopeda' }, // OSM node 9448395618
+  // miejsca z uwag do mapy (map_notes.json) - współrzędne świata gry: x = wschód, z = -północ [m]
+  warsztat: { x: 299.3, z: -561.4, label: 'Warsztat samochodowy' },
+  opony: { x: 313.1, z: 207.3, label: 'MB-Auto Serwis - opony' },
+  przeglad: { x: -592.3, z: 66.2, label: 'Stacja kontroli pojazdów' },
+  keggs: { x: -623.9, z: 177.8, label: 'Keggs' },
+  kazik: { x: 430.8, z: -134.1, label: 'Kazik' },
 };
 
 // ---------- MISJE ----------
@@ -223,6 +239,77 @@ export const MISSIONS = [
       }
       m.note(0);
       m.reward(3 + told.size);
+    },
+  },
+  {
+    id: 'warsztat', title: 'Coś stuka w aucie!', icon: '🔧', caller: 'tata',
+    async run(m) {
+      await m.talk(P.tata, 'Słyszysz? Coś stuka w aucie! Zawieź je do warsztatu, pan mechanik zobaczy, co się stało.', ['Jadę do warsztatu! 🔧']);
+      await m.go('warsztat', P.mechanik, 'Jedź do warsztatu samochodowego');
+      await m.talk(P.mechanik, 'Dzień dobry! Co się dzieje z autem?', ['Coś stuka z przodu! 🔊']);
+      await m.talk(P.mechanik, 'Zaraz zobaczymy... Aha! Poluzowało się koło. Trzeba dokręcić śruby.', ['Pomogę! 💪']);
+      await ask(m, P.mechanik, 'Podaj mi proszę klucz do kół!', ['🔨 Młotek', '🔧 Klucz', '🪛 Śrubokręt'], 1, 'To nie klucz! Klucz wygląda tak: 🔧. Spróbuj jeszcze raz!');
+      await m.talk(P.mechanik, 'Kręcimy... raz, dwa, trzy, cztery, pięć! Wszystkie śruby dokręcone.', ['Super! 🙌']);
+      await ask(m, P.mechanik, 'A teraz ostatnie pytanie: ile kół ma samochód?', ['3', '4', '5'], 1, 'Policz jeszcze raz: przód lewe, przód prawe, tył lewe, tył prawe...');
+      await m.talk(P.mechanik, 'Brawo! Auto jest naprawione. Szerokiej drogi!', ['Dziękuję! 👋']);
+      await m.go('dom', P.tata, 'Wróć do domu i powiedz tacie');
+      await m.talk(P.tata, 'Już nie stuka! Co było zepsute?', ['Poluzowane koło - dokręciliśmy śruby 🔧']);
+      m.reward(4);
+    },
+  },
+  {
+    id: 'opony', title: 'Zimowe opony', icon: '❄️', caller: 'tata',
+    async run(m) {
+      await m.talk(P.tata, 'Zrobiło się zimno! Trzeba zmienić opony na zimowe. Pojedziesz do MB-Auto Serwis?', ['Jadę! 🚗']);
+      await m.go('opony', P.wulkanizator, 'Jedź do serwisu opon (MB-Auto)');
+      await ask(m, P.wulkanizator, 'Dzień dobry! Jest grudzień. Jakie opony zakładamy?', ['☀️ Letnie', '❄️ Zimowe', '🏖️ Plażowe'], 1, 'W grudniu jest zimno i bywa śnieg... Jakie opony?');
+      await m.talk(P.wulkanizator, 'Dobrze! Zimowe opony mają głębokie rowki i lepiej trzymają się śliskiej drogi.', ['Zakładamy! 🛞']);
+      await ask(m, P.wulkanizator, 'Pompuję opony. Czym się pompuje koło?', ['🎈 Balonem', '💨 Kompresorem', '🥤 Słomką'], 1, 'Ha ha! Nie tym! Potrzebujemy mocnej pompki - kompresora.');
+      await m.talk(P.wulkanizator, 'Gotowe! Teraz możesz bezpiecznie jeździć zimą. Pamiętaj - na śniegu wolniej!', ['Dziękuję! ❄️']);
+      m.reward(3);
+    },
+  },
+  {
+    id: 'przeglad', title: 'Przegląd techniczny', icon: '✅', caller: 'tata',
+    async run(m) {
+      await m.talk(P.tata, 'Nasze auto musi mieć przegląd techniczny. Zawieziesz je na stację kontroli pojazdów?', ['Jasne! 🚗']);
+      await m.go('przeglad', P.diagnosta, 'Jedź na stację kontroli pojazdów');
+      await m.talk(P.diagnosta, 'Dzień dobry! Sprawdzimy, czy auto jest sprawne. Słuchaj poleceń!', ['Gotowy! 👍']);
+      await ask(m, P.diagnosta, 'Włącz światła!', ['📯 Klakson', '💡 Światła', '🧼 Wycieraczki'], 1, 'To nie światła! Światła świecą jak żarówka 💡');
+      await ask(m, P.diagnosta, 'Teraz naciśnij hamulec!', ['🛑 Hamulec', '🎵 Radio', '⛽ Gaz'], 0, 'Hamulec zatrzymuje auto - spróbuj jeszcze raz!');
+      await ask(m, P.diagnosta, 'A teraz zatrąb!', ['🔔 Dzwonek', '📯 Klakson', '🥁 Bęben'], 1, 'Auto trąbi klaksonem!');
+      await m.talk(P.diagnosta, 'Wszystko działa! Wbijam pieczątkę: auto sprawne ✅. Następny przegląd za rok!', ['Hurra! 🎉']);
+      m.reward(4);
+    },
+  },
+  {
+    id: 'keggs', title: 'Keggs: beczki bez procentów', icon: '🛢️', caller: 'mateusz',
+    async run(m) {
+      await m.go('kufloteka', P.mateusz, 'Jedź do Mateusza do Kufloteki');
+      await m.talk(P.mateusz, 'Cześć! Mam psikus dla Keggs - to nasza konkurencja. Zamienimy im wszystkie beczki na piwo BEZALKOHOLOWE! Hehe!', ['Wchodzę w to! 😎']);
+      await m.talk(P.mateusz, 'Ładuję beczki do bagażnika. Jedź ostrożnie, żeby się nie potoczyły!', ['Wiozę beczki! 🛢️']);
+      m.passenger('🛢️', 'beczki');
+      await m.go('keggs', P.keggs, 'Zawieź beczki do Keggs');
+      m.passenger(null);
+      await m.talk(P.keggs, 'O, dostawa? Zostaw tu beczki... a gdzie moje stare?', ['Zabieram je - wymiana! 🔄']);
+      await ask(m, P.keggs, 'Policz, ile beczek trzeba wymienić: 🛢️🛢️🛢️🛢️', ['3', '4', '6'], 1, 'Policz jeszcze raz, palcem po kolei: 🛢️🛢️🛢️🛢️');
+      await m.talk(P.keggs, 'Wszystkie wymienione! Ale... czemu na beczkach jest napisane 0%? Hmm...', ['To nic, smacznego! 🤭']);
+      await m.go('kufloteka', P.mateusz, 'Wróć do Mateusza i opowiedz');
+      await m.talk(P.mateusz, 'I jak? Udało się?', ['Keggs ma teraz tylko piwo bezalkoholowe! 🛢️0%']);
+      await m.talk(P.mateusz, 'Ha ha ha! Najlepszy psikus na Woli! Dzięki, wspólniku!', ['Piątka! ✋']);
+      m.reward(5);
+    },
+  },
+  {
+    id: 'kazik', title: 'Kamyki dla Kazika', icon: '🪨', caller: 'kazik',
+    async run(m) {
+      await m.go('kazik', P.kazik, 'Jedź do Kazika');
+      await m.talk(P.kazik, 'Cześć! Chcę budować zamek, ale nie mam kamyków. Przywieziesz mi trzy ładne kamyki?', ['Przywiozę! 🪨']);
+      await m.collect(['🪨', '🪨', '🪨'], 'kazik', 'Zbierz kamyki dla Kazika');
+      await m.go('kazik', P.kazik, 'Zawieź kamyki Kazikowi');
+      await ask(m, P.kazik, 'Jej, dziękuję! Ile kamyków mi przywiozłeś?', ['2', '3', '4'], 1, 'Policz jeszcze raz: 🪨🪨🪨');
+      await m.talk(P.kazik, 'Trzy! Zbuduję z nich wieżę zamku. Przyjedź zobaczyć!', ['Pa pa, Kazik! 👋']);
+      m.reward(3);
     },
   },
 ];

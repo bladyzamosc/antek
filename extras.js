@@ -226,7 +226,7 @@ export class Extras {
       if (Math.hypot(w.x - s.x, w.z - s.z) > 14 || Math.abs(s.speed) > 2.5) continue;
       const key = w.x.toFixed(0) + w.z.toFixed(0);
       if (w.c === 'myjnia' && this.dirt > 0.15) { this.washGame(); return; }
-      if (w.c === 'ladowarka' && !this.usedSpots.has(key)) { this.usedSpots.add(key); this.chargeGame(); return; }
+      if (w.c === 'ladowarka' && (this.fuel?.spec.unit === 'kWh' ? this.fuel.frac < 0.95 : !this.usedSpots.has(key))) { this.usedSpots.add(key); this.chargeGame(); return; }
     }
   }
   openMini(html) { this.miniOpen = true; this.missions.blocking = true; const m = this.el('mini'); m.querySelector('.box').innerHTML = html; m.style.display = 'flex'; return m.querySelector('.box'); }
@@ -255,7 +255,7 @@ export class Extras {
     const bar = box.querySelector('.bar i'), hold = box.querySelector('.hold'); let v = 0, on = false, timer;
     const tick = () => {
       if (on) v = Math.min(1, v + 0.025); bar.style.width = (v * 100) + '%';
-      if (v >= 1) { clearInterval(timer); confetti(); speak('Naładowane do pełna!'); setTimeout(() => { this.closeMini(); this.addStars(1); this.showBanner('🔋 Naładowane! +1 ⭐'); }, 900); }
+      if (v >= 1) { clearInterval(timer); confetti(); speak('Naładowane do pełna!'); setTimeout(() => { this.closeMini(); this.addStars(1); this.showBanner('🔋 Naładowane! +1 ⭐'); this.fuel?.charged(); }, 900); }
     };
     timer = setInterval(tick, 50);
     hold.onpointerdown = (e) => { e.preventDefault(); on = true; hold.classList.add('on'); };
