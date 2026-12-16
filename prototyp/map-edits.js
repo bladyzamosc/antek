@@ -21,6 +21,25 @@ export const MAP_EDITS = [
   { type: 'spire', building: 83698042, name: 'Kościół Jezusa Chrystusa Świętych w Dniach Ostatnich' },
   // uwaga 11: Miejsce kaźni mieszkańców Woli - pomnik z tablicą (jak tablice Tchorka), znicze i kwiaty
   { type: 'memorial', at: [-257.7, 448.5], text: ['MIEJSCE UŚWIĘCONE', 'MĘCZEŃSKĄ ŚMIERCIĄ', 'MIESZKAŃCÓW WOLI', 'SIERPIEŃ 1944'] },
+  // uwagi 12 i 13: warsztaty samochodowe (misje: warsztat, opony)
+  { type: 'sign', building: 988453400, text: 'WARSZTAT SAMOCHODOWY', bg: '#1f4ea3', fg: '#ffffff' },
+  { type: 'sign', building: 277438555, text: 'MB-AUTO SERWIS · OPONY', bg: '#111111', fg: '#ffc800' },
+  // uwaga 14: nowy blok już stoi - pełna wysokość (9 pięter)
+  { type: 'building', id: 1421831910, h: 28, l: 9, t: 'apartments' },
+  // uwaga 15: teren budowy - płot z paneli, dźwig, szkielet budynku, koparka, kontenery
+  { type: 'construction', rect: [-147.3, 113.4, 34.2, 220.8] },
+  // uwaga 16: budynek City - napis na dachu
+  { type: 'sign', building: 970647364, text: 'CITY', roof: true, bg: '#0b2a4a', fg: '#ffffff' },
+  // uwaga 17: Naczelny Sąd Administracyjny - tablica i flagi
+  { type: 'sign', building: 134574645, text: 'NACZELNY SĄD ADMINISTRACYJNY', bg: '#f2efe6', fg: '#7a1f1f', flags: true },
+  // uwaga 18: cerkiew prawosławna - złote kopuły z krzyżami
+  { type: 'domes', building: 274245158 },
+  // uwaga 19: park - trawa, drzewa, ławki, alejki zostają z OSM
+  { type: 'park', name: 'Park', poly: [[762.3, 499.6], [536.4, 458.5], [535.2, 469.1], [739.9, 617.7]] },
+  // uwaga 20: Keggs (konkurencja Kufloteki) - szyld, misja z beczkami
+  { type: 'sign', at: [-623.9, -177.8], text: 'KEGGS', bg: '#2a1a10', fg: '#f2b233' },
+  // uwaga 22: stacja kontroli pojazdów (misja: przegląd)
+  { type: 'sign', building: 265765419, text: 'STACJA KONTROLI POJAZDÓW', bg: '#c8102e', fg: '#ffffff' },
 ];
 
 export const SHRUB_KIND = 13; // trees.js: KINDS[13] = duży krzew
@@ -59,6 +78,18 @@ export function applyMapEdits(MAP) {
     if (e.type === 'trees') {
       let k = 0;
       for (const t of MAP.trees) if (inR(t[0], t[1]) && k++ % e.keepEvery !== 0) t[2] = SHRUB_KIND;
+    } else if (e.type === 'building') {
+      const b = MAP.buildings.find((q) => q.id === e.id); if (b) Object.assign(b, { h: e.h, l: e.l, t: e.t || b.t });
+    } else if (e.type === 'park') {
+      MAP.areas.push({ k: 'grass', p: e.poly });
+      MAP.trees.push(...forestTrees(MAP, e.poly, 15, [0, 2, 4, 10, 11, 1]));
+    } else if (e.type === 'construction') {
+      const box = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      const cen = (P) => [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length];
+      MAP.buildings = MAP.buildings.filter((b) => !inR(...cen(b.p)));
+      MAP.areas = MAP.areas.filter((a) => !inR(...cen(a.p)));
+      MAP.trees = MAP.trees.filter((t) => !inR(t[0], t[1]));
+      MAP.areas.push({ k: 'dirt', p: box });
     } else if (e.type === 'forest') {
       MAP.trees.push(...forestTrees(MAP, e.poly));
     } else if (e.type === 'buildingPart') {
@@ -85,18 +116,20 @@ function obstacleIndex(MAP, box) {
   const [x0, y0, x1, y1] = box, near = (P) => { const b = bbox(P); return b[2] > x0 - 5 && b[0] < x1 + 5 && b[3] > y0 - 5 && b[1] < y1 + 5; };
   const blds = MAP.buildings.filter((b) => near(b.p)).map((b) => ({ P: b.p, b: bbox(b.p) }));
   const paths = []; for (const p of MAP.paths) if (near(p.p)) for (let i = 1; i < p.p.length; i++) paths.push([p.p[i - 1], p.p[i]]);
+  const parks = MAP.areas.filter((a) => a.k === 'parking' && near(a.p)).map((a) => a.p);
   return {
+    inParking: (x, y) => parks.some((P) => inPoly(P, x, y)),
     inBuilding: (x, y, m = 1) => blds.some(({ P, b }) => x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m && (inPoly(P, x, y) || edgeDist(P, x, y) < m)),
     nearPath: (x, y, d) => paths.some(([a, b]) => segDist(x, y, a, b) < d),
   };
 }
 
 // las: drzewa na siatce ~8 m z losowym przesunięciem; gatunki leśne (dąb, brzoza, świerk, klon, lipa)
-function forestTrees(MAP, P) {
-  const box = bbox(P), idx = obstacleIndex(MAP, box), out = [], KINDS = [4, 4, 5, 8, 8, 0, 2, 1];
-  for (let x = box[0]; x < box[2]; x += 8) for (let y = box[1]; y < box[3]; y += 8) {
-    const px = x + (rnd() - 0.5) * 6, py = y + (rnd() - 0.5) * 6;
-    if (!inPoly(P, px, py) || idx.inBuilding(px, py, 3) || idx.nearPath(px, py, 2)) continue;
+function forestTrees(MAP, P, step = 8, KINDS = [4, 4, 5, 8, 8, 0, 2, 1]) {
+  const box = bbox(P), idx = obstacleIndex(MAP, box), out = [];
+  for (let x = box[0]; x < box[2]; x += step) for (let y = box[1]; y < box[3]; y += step) {
+    const px = x + (rnd() - 0.5) * step * 0.75, py = y + (rnd() - 0.5) * step * 0.75;
+    if (!inPoly(P, px, py) || idx.inBuilding(px, py, 3) || idx.nearPath(px, py, 2) || idx.inParking(px, py)) continue;
     out.push([+px.toFixed(1), +py.toFixed(1), KINDS[Math.floor(rnd() * KINDS.length)]]);
   }
   return out;
@@ -225,6 +258,121 @@ export function buildEditFeatures(scene, MAP, nearestRoad) {
       const c = Math.cos(ang), s2 = Math.sin(ang), P = [[-2.7, -0.5], [2.7, -0.5], [2.7, 0.5], [-2.7, 0.5]].map(([x, z]) => [mx + x * c + z * s2, mz - x * s2 + z * c]);
       for (let i = 0; i < 4; i++) edges.push([P[i], P[(i + 1) % 4], 'pomnik']);
     }
+  }
+  // ---------- szyldy, kopuły, park, budowa ----------
+  const bCenter = (b) => { const P = b.p.map(W); return [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length, P]; };
+  const signTex = (text, bg, fg) => canvasTex(1024, 192, (g, w, h) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = 120; do { g.font = `800 ${fs}px "Segoe UI",sans-serif`; fs -= 4; } while (g.measureText(text).width > w - 60 && fs > 20);
+    g.fillText(text, w / 2, h / 2 + 4);
+  });
+  const signMesh = (e, wM) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(wM, wM * 192 / 1024), new THREE.MeshBasicMaterial({ map: signTex(e.text, e.bg || '#1f2a44', e.fg || '#fff'), side: THREE.DoubleSide })); scene.add(m); return m; };
+  // ściana budynku najbliższa ulicy: środek, kierunek na zewnątrz, długość
+  const frontWall = (P, cx, cz) => {
+    const r = nearestRoad(cx, cz, 0, 120); let best = null;
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 4) continue;
+      const d = r ? Math.hypot(mx - r.cx, mz - r.cz) : -l;
+      if (!best || d < best.d) { let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l; if ((mx - cx) * nx + (mz - cz) * nz < 0) { nx = -nx; nz = -nz; } best = { d, mx, mz, l, nx, nz }; }
+    }
+    return best;
+  };
+  for (const e of MAP_EDITS) {
+    if (e.type === 'sign') {
+      if (e.at) { // wolnostojący szyld na słupkach (np. lokal w parterze)
+        const [x, z] = W(e.at), r = nearestRoad(x, z, 0, 60), ang = r ? Math.atan2(r.cx - x, r.cz - z) : 0;
+        const m = signMesh(e, 5); m.position.set(x + Math.sin(ang) * 3, 3.2, z + Math.cos(ang) * 3); m.rotation.y = ang;
+        for (const k of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3, 0.12), new THREE.MeshLambertMaterial({ color: 0x333333 })); leg.position.set(m.position.x + Math.cos(ang) * k * 2.3, 1.5, m.position.z - Math.sin(ang) * k * 2.3); scene.add(leg); }
+        continue;
+      }
+      const b = MAP.buildings.find((q) => q.id === e.building); if (!b) continue;
+      const [cx, cz, P] = bCenter(b), f = frontWall(P, cx, cz); if (!f) continue;
+      const ang = Math.atan2(f.nx, f.nz), wM = Math.min(f.l * 0.8, e.roof ? 22 : 16);
+      const m = signMesh(e, wM);
+      if (e.roof) { m.position.set(f.mx - f.nx * 2, b.h + wM * 0.1 + 0.6, f.mz - f.nz * 2); }
+      else m.position.set(f.mx + f.nx * 0.2, Math.min(b.h - 1.2, 5.5), f.mz + f.nz * 0.2);
+      m.rotation.y = ang;
+      if (e.flags) for (const [k, col] of [[-1, 0], [1, 1]]) { // dwa maszty z flagami (Polska, UE)
+        const px = f.mx + f.nx * 6 + Math.cos(ang) * k * (wM / 2), pz = f.mz + f.nz * 6 - Math.sin(ang) * k * (wM / 2);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 9, 6), new THREE.MeshLambertMaterial({ color: 0xd6d9de })); pole.position.set(px, 4.5, pz); scene.add(pole);
+        const ft = canvasTex(96, 64, (g) => { if (col === 0) { g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 32); g.fillStyle = '#dc143c'; g.fillRect(0, 32, 96, 32); } else { g.fillStyle = '#003399'; g.fillRect(0, 0, 96, 64); g.fillStyle = '#ffcc00'; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.beginPath(); g.arc(48 + Math.cos(a) * 20, 32 + Math.sin(a) * 20, 3, 0, 7); g.fill(); } } });
+        const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2), new THREE.MeshLambertMaterial({ map: ft, side: THREE.DoubleSide }));
+        fl.position.set(px + Math.cos(ang) * 0.95, 8.3, pz - Math.sin(ang) * 0.95); fl.rotation.y = ang - Math.PI / 2; scene.add(fl);
+      }
+    }
+    if (e.type === 'domes') { // cerkiew: bęben + złota kopuła cebulasta + krzyż, główna i dwie mniejsze
+      const b = MAP.buildings.find((q) => q.id === e.building); if (!b) continue;
+      const [cx, cz, P] = bCenter(b), f = frontWall(P, cx, cz);
+      const gold = new THREE.MeshLambertMaterial({ color: 0xe0b03a }), white = new THREE.MeshLambertMaterial({ color: 0xf2efe6 });
+      const onion = (x, z, y, R) => {
+        const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, r = R * (t < 0.55 ? Math.sin(t / 0.55 * Math.PI * 0.62) * 1.05 : (1 - t) / 0.45 * 0.95); pts.push(new THREE.Vector2(Math.max(0.02, r), t * R * 2.4)); }
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.75, R * 0.75, R * 1.2, 12), white); drum.position.set(x, y + R * 0.6, z); scene.add(drum);
+        const d = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), gold); d.position.set(x, y + R * 1.2, z); scene.add(d);
+        const cy = y + R * 1.2 + R * 2.4;
+        const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), gold); c1.position.set(x, cy + 0.7, z); scene.add(c1);
+        for (const [yy, w] of [[1.05, 0.7], [0.75, 0.45]]) { const c2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.08), gold); c2.position.set(x, cy + yy, z); scene.add(c2); }
+      };
+      onion(cx, cz, b.h, 2.2);
+      if (f) for (const k of [-1, 1]) onion(f.mx - f.nx * 2 + f.nz * k * f.l * 0.3, f.mz - f.nz * 2 - f.nx * k * f.l * 0.3, b.h, 1.1);
+    }
+    if (e.type === 'park') { // ławki przy alejkach + tablica
+      const box = bbox(e.poly), benchMat = new THREE.MeshLambertMaterial({ color: 0x8a5a33 }), legMat = new THREE.MeshLambertMaterial({ color: 0x2b2f33 });
+      let placed = 0;
+      for (const pth of MAP.paths) for (let i = 1; i < pth.p.length && placed < 40; i++) {
+        const a = pth.p[i - 1], b = pth.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        for (let d = 10; d < l && placed < 40; d += 30) {
+          const t = d / l, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+          if (x < box[0] || x > box[2] || y < box[1] || y > box[3] || !inPoly(e.poly, x, y)) continue;
+          const nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, [wx, wz] = W([x + nx * 2.2, y + ny * 2.2]);
+          const g = new THREE.Group(); g.position.set(wx, 0, wz); g.rotation.y = Math.atan2(-nx, ny); scene.add(g);
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.45), benchMat); seat.position.y = 0.45; g.add(seat);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.06), benchMat); back.position.set(0, 0.75, -0.22); g.add(back);
+          for (const k of [-0.75, 0.75]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.45), legMat); leg.position.set(k, 0.22, 0); g.add(leg); }
+          placed++;
+        }
+      }
+    }
+    if (e.type === 'construction') buildConstruction(e.rect);
+  }
+  // budowa: płot z paneli, żuraw wieżowy, szkielet budynku, koparka, kontenery, hałda piasku
+  function buildConstruction([x0, y0, x1, y1]) {
+    const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const panelTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#1f4ea3'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(0, h * 0.42, w, h * 0.16); g.fillStyle = '#ffc800'; g.font = 'bold 30px "Segoe UI"'; g.textAlign = 'center'; g.fillText('TEREN BUDOWY', w / 2, h * 0.3); g.fillStyle = '#fff'; g.fillText('WSTĘP WZBRONIONY', w / 2, h * 0.85); });
+    const fence = [];
+    perimeter(P, (a, b) => { wallPiece(fence, a, b, 2.2, 0.08); edges.push([W(a), W(b), 'płot budowy']); }, 3);
+    if (fence.length) scene.add(new THREE.Mesh(merge(fence), new THREE.MeshLambertMaterial({ map: panelTex })));
+    const [cx, cz] = W([(x0 + x1) / 2, (y0 + y1) / 2]), grey = new THREE.MeshLambertMaterial({ color: 0xa9aaa6 }), yellow = new THREE.MeshLambertMaterial({ color: 0xf2b300 });
+    const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; };
+    // szkielet budynku: 5 stropów na słupach (40 x 16 m)
+    const bx = cx - 30, bz = cz + 10, BW = 40, BD = 16;
+    for (let f = 0; f < 5; f++) {
+      add(new THREE.BoxGeometry(BW, 0.3, BD), grey, bx, 3 * f + 0.15, bz);
+      if (f < 4) for (let i = 0; i <= 8; i++) for (let j = 0; j <= 2; j++) add(new THREE.BoxGeometry(0.4, 3, 0.4), grey, bx - BW / 2 + i * BW / 8, 3 * f + 1.5, bz - BD / 2 + j * BD / 2);
+    }
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b2]) => [bx + a * BW / 2, bz + b2 * BD / 2]);
+    for (let i = 0; i < 4; i++) edges.push([corners[i], corners[(i + 1) % 4], 'budowa']);
+    // żuraw wieżowy
+    const tx = cx + 20, tz = cz - 8, H = 42, mast = new THREE.MeshLambertMaterial({ color: 0xf2b300 });
+    add(new THREE.BoxGeometry(2, H, 2), mast, tx, H / 2, tz);
+    add(new THREE.BoxGeometry(4, 1, 4), new THREE.MeshLambertMaterial({ color: 0x777777 }), tx, 0.5, tz);
+    add(new THREE.BoxGeometry(50, 1.2, 1.2), mast, tx - 15, H + 0.6, tz);                 // wysięgnik
+    add(new THREE.BoxGeometry(3, 2.5, 2.5), new THREE.MeshLambertMaterial({ color: 0x6d7a80 }), tx + 13, H - 0.5, tz); // przeciwwaga
+    add(new THREE.BoxGeometry(2.2, 2.2, 2.2), new THREE.MeshLambertMaterial({ color: 0xffffff }), tx + 1.5, H - 1.5, tz + 1.4); // kabina
+    add(new THREE.ConeGeometry(1.2, 6, 4), mast, tx, H + 3.5, tz, Math.PI / 4);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 20, 4), new THREE.MeshLambertMaterial({ color: 0x222222 }), tx - 28, H - 10, tz); // lina
+    add(new THREE.BoxGeometry(3, 0.4, 1.2), grey, tx - 28, H - 20, tz);                    // ładunek
+    edges.push([[tx - 2, tz - 2], [tx + 2, tz - 2], 'dźwig'], [[tx + 2, tz - 2], [tx + 2, tz + 2], 'dźwig'], [[tx + 2, tz + 2], [tx - 2, tz + 2], 'dźwig'], [[tx - 2, tz + 2], [tx - 2, tz - 2], 'dźwig']);
+    // koparka
+    const ex0 = cx + 5, ez0 = cz + 25;
+    add(new THREE.BoxGeometry(3, 0.8, 4), new THREE.MeshLambertMaterial({ color: 0x222222 }), ex0, 0.4, ez0);
+    add(new THREE.BoxGeometry(2.6, 1.4, 3), yellow, ex0, 1.5, ez0);
+    add(new THREE.BoxGeometry(1.2, 1.4, 1.2), new THREE.MeshLambertMaterial({ color: 0x9fc4d8 }), ex0 + 0.6, 2.7, ez0 + 0.6);
+    const arm = add(new THREE.BoxGeometry(0.5, 0.5, 4.5), yellow, ex0, 3, ez0 + 3.2); arm.rotation.x = -0.5;
+    add(new THREE.BoxGeometry(1.2, 1, 0.8), new THREE.MeshLambertMaterial({ color: 0x555555 }), ex0, 1.2, ez0 + 5.4);
+    // hałda piasku i kontenery
+    add(new THREE.ConeGeometry(6, 3.5, 10), new THREE.MeshLambertMaterial({ color: 0xd9c08a }), cx + 30, 1.75, cz + 30);
+    for (const [i, c] of [[0, 0x2c6fbb], [1, 0xc0262d], [2, 0x2f9e5a]]) add(new THREE.BoxGeometry(6, 2.6, 2.4), new THREE.MeshLambertMaterial({ color: c }), cx - 40 + i * 6.5, 1.3, cz - 35);
   }
   const brickTex = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#d8c8b0'; g.fillRect(0, 0, w, h);

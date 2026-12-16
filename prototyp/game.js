@@ -8,11 +8,12 @@ import { buildParking } from './parking.js';
 import { updateChunks } from './chunks.js';
 import { buildSky, SKY } from './sky.js';
 import { loadLogos } from './logos.js';
-import { Missions } from './missions.js';
+import { Missions, speak } from './missions.js';
 import { Extras } from './extras.js';
 import { applyMapEdits, buildEditFeatures } from './map-edits.js';
 import { buildTraffic } from './traffic.js';
 import { buildTrams } from './trams.js';
+import { Fuel } from './fuel.js';
 import { flyStars, loseStar, hop, dealIn } from './ui.js';
 
 // komunikaty na ekranie ładowania + chwila dla przeglądarki na odświeżenie ekranu między etapami
@@ -508,6 +509,7 @@ function startGame() {
   if (car) scene.remove(car);
   car = makeCar(CARS[i]);
   scene.add(car);
+  fuel.setCar(CARS[i]);
   if (!started) Object.assign(state, { x: start.x, z: start.z, heading: start.heading, speed: 0 });
   started = true;
   menu.style.display = 'none';
@@ -567,6 +569,8 @@ const missions = new Missions({ scene, state, homeCenter, MAP, showBanner, addSt
 // telefon, pasażerowie, skutki misji, machanie z balkonu, parkowanie, brud/myjnia, album
 missions.findSpot = drivableSpot; // przedmioty w mini-grach lądują tam, gdzie da się wjechać
 const extras = new Extras({ scene, state, missions, MAP, showBanner, addStars, getCar: () => car });
+const fuel = new Fuel({ state, missions, extras, MAP, showBanner, addStars, speak }); // bak i tankowanie (fuel.js)
+extras.fuel = fuel;
 hornHook = () => extras.onHorn();
 
 // ---------- pętla gry ----------
@@ -666,6 +670,7 @@ function update(dt) {
   details.update(state.x, state.z, dt);
   traffic.update(dt, state.x, state.z);
   trams.update(dt, state.x, state.z);
+  fuel.update(dt, playing);
   missions.update(dt, clock.elapsedTime);
   car.position.set(state.x, ROAD_Y, state.z); // jezdnia leży 20 cm nad gruntem
   car.rotation.y = state.heading;
