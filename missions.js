@@ -35,6 +35,7 @@ export const P = {
   kazik: { name: 'Kazik', face: '👦', color: '#2dbe6c' },
   chlopaki: { name: 'Para chłopaków', face: '👬', color: '#0984e3' },
   rodzinka: { name: 'Szczęśliwa rodzinka z kotem', face: '👨‍👩‍👧', color: '#00b894' },
+  dyrektor: { name: 'Pani dyrektor', face: '👩‍🏫', color: '#9b5de5' },
 };
 
 // ---------- MIEJSCA (współrzędne z OpenStreetMap) ----------
@@ -53,6 +54,8 @@ export const PLACES = {
   przeglad: { x: -592.3, z: 66.2, label: 'Stacja kontroli pojazdów' },
   keggs: { x: -623.9, z: 177.8, label: 'Keggs' },
   kazik: { x: 430.8, z: -134.1, label: 'Kazik' },
+  bajeczka: { x: 20.4, z: 51.4, label: 'Przedszkole Bajeczka' },          // przedszkole Antka (uwaga z 18.12)
+  bajeczkaOrdona: { x: 1000.4, z: -217.9, label: 'Bajeczka na Ordona' },
 };
 
 // ---------- MISJE ----------
@@ -310,6 +313,22 @@ export const MISSIONS = [
       await ask(m, P.kazik, 'Jej, dziękuję! Ile kamyków mi przywiozłeś?', ['2', '3', '4'], 1, 'Policz jeszcze raz: 🪨🪨🪨');
       await m.talk(P.kazik, 'Trzy! Zbuduję z nich wieżę zamku. Przyjedź zobaczyć!', ['Pa pa, Kazik! 👋']);
       m.reward(3);
+    },
+  },
+  {
+    id: 'bajeczka', title: 'Pani dyrektor do Bajeczki na Ordona', icon: '🏫', caller: 'dyrektor',
+    async run(m) {
+      await m.go('bajeczka', P.dyrektor, 'Jedź do przedszkola Bajeczka');
+      await m.talk(P.dyrektor, 'Cześć Antek! W Bajeczce na Ordona zaraz zaczyna się przedstawienie, a ja muszę tam być! Zawieziesz mnie?', ['Wsiadaj, pani dyrektor! 🚗']);
+      m.passenger('👩‍🏫');
+      const meter = m.meter('🎭 Przedstawienie', 150); // ok. 2,5 min; nigdy porażka - najwyżej mniej gwiazdek
+      await m.go('bajeczkaOrdona', P.dyrektor, 'Zawieź panią dyrektor do Bajeczki na Ordona');
+      const left = meter.stop();
+      m.passenger(null);
+      await m.talk(P.dyrektor, left > 0.33 ? 'Zdążyliśmy! Dzieci już czekają. Dziękuję, świetny z ciebie kierowca!' : 'Uff, dojechaliśmy! Przedstawienie zacznie się troszkę później, ale nic nie szkodzi. Dziękuję!', ['Proszę bardzo! 😊']);
+      await ask(m, P.dyrektor, 'A powiesz mi, jak się nazywa twoje przedszkole?', ['Bajeczka', 'Smerfy', 'Kubuś Puchatek'], 0, 'Hmm, pomyśl jeszcze - to samo co tutaj!');
+      await m.talk(P.dyrektor, 'Brawo! Bajeczka! Do zobaczenia w przedszkolu!', ['Pa pa! 👋']);
+      m.reward(left > 0.66 ? 5 : left > 0.33 ? 4 : 3);
     },
   },
 ];

@@ -5,6 +5,7 @@ export const FUEL_SPECS = {
   cupra: { tank: 55, use: 6.8, unit: 'l', what: 'benzyna', icon: '⛽' },   // Cupra Terramar 1.5 TSI
   audi: { tank: 75, use: 7.0, unit: 'l', what: 'diesel', icon: '⛽' },     // Audi Q5 2.0 TDI quattro
   skoda: { tank: 77, use: 17, unit: 'kWh', what: 'prąd', icon: '🔋' },     // Skoda Enyaq 85 (bateria netto)
+  mini: { tank: 40, use: 6.0, unit: 'l', what: 'benzyna', icon: '⛽' },      // Mini Cooper R56 1.6 (2010)
 };
 const GAME = 25; // pełny bak w grze: Cupra ~32 km, Audi ~43 km, Enyaq ~18 km jazdy
 const css = `
@@ -38,6 +39,7 @@ export class Fuel {
   render() {
     const s = this.spec;
     this.box.querySelector('span').textContent = `${s.icon} ${Math.round(this.level)}/${s.tank} ${s.unit}`;
+    this.box.dataset.icon = s.icon; // telefon: sama ikonka + pasek (index.html)
     this.box.querySelector('.bar i').style.width = (this.frac * 100).toFixed(1) + '%';
     this.box.classList.toggle('low', this.frac < 0.2);
   }

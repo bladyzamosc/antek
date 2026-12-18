@@ -2,6 +2,7 @@
 // Nakładane na dane z OSM przy starcie gry, zanim cokolwiek zostanie zbudowane.
 // Współrzędne jak w map-data.js: x = wschód, y = północ [m] od domu.
 import * as THREE from './lib/three.module.min.js';
+import { KW_STREETS } from './kw-streets.js';
 
 export const MAP_EDITS = [
   // uwaga 1: pas zieleni przy sklepach (Non Stop, Żabka...) - mniej drzew, zamiast nich duże krzewy
@@ -72,7 +73,69 @@ function splitBuilding(bd, [x0, y0, x1, y1], levels) {
   return parts.map((q) => (q.inner ? { ...bd, p: q.p, h: levels * 3, l: levels } : { ...bd, p: q.p }));
 }
 
+// ---------- uwaga 25: tylko ten obszar jest dostępny - reszta mapy wycięta (mniej do rysowania) ----------
+export const PLAY_AREA = [[-1228.3, 779.9], [-677.5, -763.2], [1462, -374.7], [1660.9, 145.1], [1617.1, 579.2], [1611.6, 1111.8], [1201.2, 944], [827.3, 717.8], [546.4, 1722.9], [-1000.3, 1713.7]];
+
+// polilinia -> kawałki leżące w wielokącie (przecięcia z brzegiem liczone dokładnie)
+function clipLine(P, A) {
+  const runs = []; let cur = null;
+  const cuts = (a, b) => { // parametry t przecięć odcinka a-b z bokami A
+    const ts = [];
+    for (let i = 0, j = A.length - 1; i < A.length; j = i++) {
+      const p = A[j], q = A[i], rx = b[0] - a[0], ry = b[1] - a[1], sx = q[0] - p[0], sy = q[1] - p[1], d = rx * sy - ry * sx;
+      if (Math.abs(d) < 1e-12) continue;
+      const t = ((p[0] - a[0]) * sy - (p[1] - a[1]) * sx) / d, u = ((p[0] - a[0]) * ry - (p[1] - a[1]) * rx) / d;
+      if (t > 0 && t < 1 && u >= 0 && u <= 1) ts.push(t);
+    }
+    return ts.sort((x, y) => x - y);
+  };
+  const at = (a, b, t) => [+(a[0] + (b[0] - a[0]) * t).toFixed(2), +(a[1] + (b[1] - a[1]) * t).toFixed(2)];
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], ts = [0, ...cuts(a, b), 1];
+    for (let k = 1; k < ts.length; k++) {
+      const p0 = at(a, b, ts[k - 1]), p1 = at(a, b, ts[k]), m = at(a, b, (ts[k - 1] + ts[k]) / 2);
+      if (inPoly(A, m[0], m[1])) { if (!cur) { cur = [p0]; runs.push(cur); } cur.push(p1); } else cur = null;
+    }
+  }
+  return runs.filter((r) => r.length > 1);
+}
+function clipToArea(MAP, A) {
+  const inA = (x, y) => inPoly(A, x, y);
+  const cen = (P) => [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length];
+  const lines = (list, get, set) => list.flatMap((o) => clipLine(get(o), A).map((p) => set(o, p)));
+  MAP.roads = lines(MAP.roads, (r) => r.p, (r, p) => ({ ...r, p }));
+  MAP.paths = lines(MAP.paths, (r) => r.p, (r, p) => ({ ...r, p }));
+  MAP.barriers = lines(MAP.barriers, (r) => r.p, (r, p) => ({ ...r, p }));
+  MAP.rails = lines(MAP.rails, (r) => r, (r, p) => p);
+  MAP.buildings = MAP.buildings.filter((b) => inA(...cen(b.p)));
+  MAP.areas = MAP.areas.filter((a) => inA(...cen(a.p)));
+  for (const k of ['trees', 'crossings', 'gates', 'lamps', 'signals']) MAP[k] = MAP[k].filter((p) => inA(p[0], p[1]));
+  for (const k of ['pois', 'stops', 'lockers', 'signs']) MAP[k] = MAP[k].filter((p) => inA(p.x, p.y));
+  const T = typeof window !== 'undefined' && window.TRAMS;
+  if (T) { T.tracks = T.tracks.flatMap((t) => clipLine(t, A)); if (T.stops) T.stops = T.stops.filter((s) => Array.isArray(s) ? inA(s[0], s[1]) : inA(s.x, s.y)); }
+}
+
+// Pasy ruchu (uwaga): TYLKO Kasprzaka i Wolska mają na całej długości 3 pasy w każdą stronę (razem 6);
+// wszystkie inne ulice najwyżej 2 pasy (dwukierunkowa: po 1 w każdą stronę; jednokierunkowa jezdnia: 2).
+function fixLanes(MAP) {
+  const CELL = 50, grid = new Map(), key = (x, y) => Math.floor(x / CELL) + ',' + Math.floor(y / CELL);
+  for (const P of KW_STREETS) for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], [x0, x1] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])], [y0, y1] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    for (let gx = Math.floor(x0 / CELL); gx <= Math.floor(x1 / CELL); gx++) for (let gy = Math.floor(y0 / CELL); gy <= Math.floor(y1 / CELL); gy++) {
+      const k = gx + ',' + gy; if (!grid.has(k)) grid.set(k, []); grid.get(k).push([a, b]);
+    }
+  }
+  const onKW = (p) => (grid.get(key(p[0], p[1])) || []).some(([a, b]) => segDist(p[0], p[1], a, b) < 2);
+  for (const r of MAP.roads) {
+    if (r.w < 5) continue; // wąskie dojazdy, alejki - bez zmian
+    if (r.p.every(onKW)) { Object.assign(r, r.one ? { ln: 3, w: 10.2 } : { ln: 6, w: 20 }); delete r.lf; }
+    else if (r.ln > 2 || r.w > 7) { Object.assign(r, { ln: r.one ? 2 : 2, w: 7 }); delete r.lf; }
+  }
+}
+
 export function applyMapEdits(MAP) {
+  fixLanes(MAP);
+  clipToArea(MAP, PLAY_AREA);
   for (const e of MAP_EDITS) {
     const [x0, y0, x1, y1] = e.rect || [0, 0, 0, 0], inR = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
     if (e.type === 'trees') {
@@ -101,6 +164,9 @@ export function applyMapEdits(MAP) {
       MAP.buildings = out;
     }
   }
+  // uwaga: mniej latarni (~40%) i mniej drzew (~30%) - przerzedzanie równomierne, zawsze te same
+  MAP.lamps = MAP.lamps.filter((_, i) => i % 5 >= 2);   // zostają 3 z 5
+  MAP.trees = MAP.trees.filter((_, i) => i % 10 >= 3);  // zostaje 7 z 10
 }
 
 
@@ -398,5 +464,21 @@ export function buildEditFeatures(scene, MAP, nearestRoad) {
     stone.computeBoundingSphere(); slab.computeBoundingSphere();
     scene.add(stone, slab);
   }
+  // granica dostępnego obszaru: niewidzialna ściana dookoła, na jezdniach biało-czerwone zapory
+  const stripes = canvasTex(128, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#d7261e'; g.fillRect(i * w / 8, 0, w / 8, h); } });
+  const barrierGeos = [];
+  for (let i = 0; i < PLAY_AREA.length; i++) {
+    const a = PLAY_AREA[i], b = PLAY_AREA[(i + 1) % PLAY_AREA.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / 2);
+    for (let k = 0; k < n; k++) {
+      const p0 = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], p1 = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n];
+      edges.push([W(p0), W(p1), 'koniec mapy']);
+      if (onRoad((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0.5)) {
+        const [ax, az] = W(p0), [bx, bz] = W(p1), ang = -Math.atan2(bz - az, bx - ax);
+        const g = new THREE.BoxGeometry(Math.hypot(bx - ax, bz - az) + 0.05, 0.35, 0.12); g.rotateY(ang); g.translate((ax + bx) / 2, 1.0, (az + bz) / 2); barrierGeos.push(g);
+        if (k % 2 === 0) { const s = new THREE.BoxGeometry(0.12, 1.0, 0.12); s.translate(ax, 0.5, az); barrierGeos.push(s); }
+      }
+    }
+  }
+  if (barrierGeos.length) scene.add(new THREE.Mesh(merge(barrierGeos), new THREE.MeshLambertMaterial({ map: stripes })));
   return edges;
 }

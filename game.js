@@ -1,11 +1,11 @@
 // PROTOTYP (spike) - jazda po Odolanach. Kod do wyrzucenia/przepisania po ocenie.
 import * as THREE from './lib/three.module.min.js';
 import { makeCar, carThumbnail } from './cars.js';
-import { buildDetails } from './details.js';
+import { buildDetails, LAMP_POINTS } from './details.js';
 import { buildBuildings } from './buildings.js';
-import { buildTrees } from './trees.js';
+import { buildTrees, TREE_POINTS } from './trees.js';
 import { buildParking } from './parking.js';
-import { updateChunks } from './chunks.js';
+import { updateChunks, splitLargeMeshes, setViewScale } from './chunks.js';
 import { buildSky, SKY } from './sky.js';
 import { loadLogos } from './logos.js';
 import { Missions, speak } from './missions.js';
@@ -13,6 +13,7 @@ import { Extras } from './extras.js';
 import { applyMapEdits, buildEditFeatures } from './map-edits.js';
 import { buildTraffic } from './traffic.js';
 import { buildTrams } from './trams.js';
+import * as estakada from './estakada.js';
 import { Fuel } from './fuel.js';
 import { flyStars, loseStar, hop, dealIn } from './ui.js';
 
@@ -26,25 +27,31 @@ const SOUND = false; // dźwięk wyłączony na razie
 
 const MAP = window.MAP;
 applyMapEdits(MAP); // ręczne zmiany z uwag do mapy (map-edits.js)
+estakada.markBridgeRoads(MAP); // jezdnie na estakadzie al. Prymasa Tysiąclecia (estakada.js) - ziemia ich nie rysuje
 const W = (p) => [p[0], -p[1]]; // OSM (wschód, północ) -> świat (x, z)
 
 // ---------- auta ----------
 const CARS = [
-  { brand: 'cupra', name: 'Cupra Terramar', owner: 'Nasza', color: 0x4e5359 },
-  { brand: 'audi', name: 'Audi Q5', owner: 'Hipsza', color: 0x4e5359 },
-  { brand: 'skoda', name: 'Skoda Enyaq', owner: 'Marcina Mocko', color: 0x6b6b3a },
+  { brand: 'cupra', name: 'Cupra Terramar', owner: 'Nasza', title: 'Cupra Taty', color: 0x4e5359 },
+  { brand: 'audi', name: 'Audi Q5', owner: 'Hipsza', title: 'Audica Pawła', color: 0x4e5359 },
+  { brand: 'skoda', name: 'Skoda Enyaq', owner: 'Marcina Mocko', title: 'Elektryk Marcina', color: 0x6b6b3a },
+  { brand: 'mini', name: 'Mini Cooper', owner: 'Jara', title: 'Miniak Jara', color: 0xc0262d },
 ];
 
 // ---------- renderer / scena ----------
 const isTouch = matchMedia('(pointer: coarse)').matches;
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
+// tryb lekki (telefony, albo ?lite): niższa rozdzielczość, bez wygładzania krawędzi, krótszy zasięg widzenia
+const LITE = (isTouch || new URLSearchParams(location.search).has('lite')) && !new URLSearchParams(location.search).has('full');
+const renderer = new THREE.WebGLRenderer({ antialias: !LITE, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2));
 renderer.setSize(innerWidth, innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY.horizon);
-scene.fog = new THREE.Fog(SKY.horizon, 160, 420); // mgiełka chowa granicę rysowania
+scene.fog = LITE ? new THREE.Fog(SKY.horizon, 90, 240) : new THREE.Fog(SKY.horizon, 160, 420); // mgiełka chowa granicę rysowania
+if (LITE) setViewScale(0.55);
+window.__LITE = LITE; // trees.js: bez cieni pod drzewami
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 1, 3000);
 scene.add(new THREE.HemisphereLight(0xdff1ff, 0x99aa77, 1.9));
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.6); // słonecznie
@@ -200,7 +207,7 @@ const AREA_STYLE = {
   const PATH = { f: [2.4, 0xc9c7c1, 0.15, paversB], c: [2.0, 0xa9463c, 0.16, asphaltB], p: [1.8, 0xd2c29c, 0.14, asphaltB], s: [2.2, 0xd2d2cf, 0.15, paversB] };
   for (const p of MAP.paths) { const [w, hex, y, b] = PATH[p.k] || PATH.f; ribbon(b, p.p, w, y, C(hex)); }
   for (const p of MAP.rails) ribbon(plain, p, 3, 0.17, C(0x8a7a6a));
-  for (const r of MAP.roads) ribbon(asphaltB, r.p, r.w, 0.2, C(r.w >= 9 ? 0x62666d : 0x6d7178), 'all');
+  for (const r of MAP.roads) if (!r.bridge) ribbon(asphaltB, r.p, r.w, 0.2, C(r.w >= 9 ? 0x62666d : 0x6d7178), 'all');
   scene.add(plain.mesh(flatMat), grassB.mesh(texMat(TEX.grass), 8), asphaltB.mesh(texMat(TEX.asphalt), 6), paversB.mesh(texMat(TEX.pavers), 1.6));
 }
 
@@ -257,6 +264,7 @@ for (const e of buildingEdges) {
   }
   // ogrodzenia placów zabaw, zabawki, mury cmentarzy i fortu, granice lasu - przeszkody
   const editEdges = buildEditFeatures(scene, MAP, details.nearestRoad);
+  editEdges.push(...estakada.buildEstakada(scene, MAP)); // pomost, barierki, filary (filary = przeszkody)
   for (const [p0, p1, kind] of [...details.playFences, ...details.toyEdges.map(([a, b]) => [a, b, 'zabawka na placu zabaw']), ...editEdges]) {
     const e = [p0, p1]; e.kind = kind || 'płotek placu zabaw';
     const k2 = Math.floor((p0[0] + p1[0]) / 2 / CELL) + ',' + Math.floor((p0[1] + p1[1]) / 2 / CELL);
@@ -299,6 +307,14 @@ trams = buildTrams(scene, window.TRAMS); // tory i tramwaje (trams.js, tram-data
 await step('Sadzę drzewa…');
 // ---------- drzewa (gatunki z inwentaryzacji) ----------
 buildTrees(scene, MAP.trees, details.nearestRoad);
+// drzewa, krzaki i latarnie - auto się od nich odbija (punkt = odcinek zerowej długości; promień pnia dodajemy przesunięciem)
+for (const [pts, kind] of [[TREE_POINTS, 'drzewo'], [LAMP_POINTS.map(([x, z]) => [x, z, 0.15]), 'latarnia']]) {
+  for (const [x, z, r] of pts) {
+    const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+    const e = [[x - r, z], [x + r, z]]; e.kind = kind; // krótki odcinek o długości średnicy pnia
+    if (!grid.has(k)) grid.set(k, []); grid.get(k).push(e);
+  }
+}
 
 // ---------- miejsca (punkty do zebrania) ----------
 const POI_STYLE = {
@@ -323,7 +339,7 @@ function iconTexture(cat) {
 // punkty OSM sklepów/przedszkoli leżą często wewnątrz budynków - przenosimy gwiazdkę na najbliższe miejsce,
 // gdzie da się wjechać: jezdnia (przy krawędzi od strony miejsca) albo parking, maks. 60 m; inaczej pomijamy
 const DRIVE_SEGS = [];
-for (const r of MAP.roads) if (r.w >= 4.5) { const P = r.p.map(W); for (let i = 1; i < P.length; i++) DRIVE_SEGS.push([P[i - 1], P[i], r.w]); }
+for (const r of MAP.roads) if (r.w >= 4.5 && !r.bridge) { const P = r.p.map(W); for (let i = 1; i < P.length; i++) DRIVE_SEGS.push([P[i - 1], P[i], r.w]); }
 const PARK_POLYS = MAP.areas.filter((a) => a.k === 'parking').map((a) => a.p.map(W));
 function drivableSpot(x, z) {
   let best = null;
@@ -467,7 +483,7 @@ let menuStep = 'car', menuSel = 0, colorSel = 0, playing = false, started = fals
 CARS.forEach((c, i) => {
   const b = document.createElement('div');
   b.className = 'car-btn sticker press'; b.tabIndex = 0;
-  b.innerHTML = `<img class="thumb" src="${carThumbnail(c)}" alt=""><b>${c.owner === 'Nasza' ? 'Tata' : c.owner}</b><small>${c.name}</small>`;
+  b.innerHTML = `<img class="thumb" src="${carThumbnail(c)}" alt=""><b>${c.title || (c.owner === 'Nasza' ? 'Tata' : c.owner)}</b><small>${c.name}</small>`;
   b.addEventListener('click', () => { menuSel = i; openColors(); });
   carsEl.appendChild(b);
 });
@@ -499,7 +515,7 @@ highlightMenu();
 document.body.classList.remove('loading');
 dealIn([...carsEl.children]);
 
-const state = { x: 0, z: 0, heading: 0, speed: 0, steer: 0 };
+const state = { x: 0, z: 0, heading: 0, speed: 0, steer: 0, onBridge: false, elev: 0, pitch: 0 }; // onBridge/elev/pitch: estakada (estakada.js)
 function startGame() {
   const i = menuSel;
   initAudio(); audio?.resume();
@@ -510,12 +526,12 @@ function startGame() {
   car = makeCar(CARS[i]);
   scene.add(car);
   fuel.setCar(CARS[i]);
-  if (!started) Object.assign(state, { x: start.x, z: start.z, heading: start.heading, speed: 0 });
+  if (!started) Object.assign(state, { x: start.x, z: start.z, heading: start.heading, speed: 0, onBridge: false, elev: 0 });
   started = true;
   menu.style.display = 'none';
   document.body.classList.add('playing');
   playing = true;
-  showBanner(`Jedziemy autem ${CARS[i].owner === 'Nasza' ? 'taty' : CARS[i].owner}! 🚗`);
+  showBanner(CARS[i].title ? `Jedziemy: ${CARS[i].title}! 🚗` : `Jedziemy autem ${CARS[i].owner === 'Nasza' ? 'taty' : CARS[i].owner}! 🚗`);
 }
 function showMenu() {
   menuStep = 'car'; carsEl.style.display = 'flex'; colorStep.style.display = 'none';
@@ -630,8 +646,8 @@ function applyHitAnim(dt) {
     const sp = Math.exp(-hit.t * 9) * Math.cos(hit.t * 26);
     car.rotation.x = -hit.tilt * sp * hit.dir;  // przechył przód/tył
     car.rotation.z = hit.tilt * 0.5 * sp;
-    car.position.y = ROAD_Y + Math.max(0, hit.tilt * 2.2 * sp);
-  } else { car.rotation.x = 0; car.rotation.z = 0; }
+    car.position.y = ROAD_Y + state.elev + Math.max(0, hit.tilt * 2.2 * sp);
+  } else { car.rotation.x = -state.pitch; car.rotation.z = 0; } // na rampie estakady auto pochylone
 }
 
 function update(dt) {
@@ -649,30 +665,44 @@ function update(dt) {
   const nh = state.heading + yaw * dt;
   const fx = Math.sin(nh), fz = Math.cos(nh);
   const nx = state.x + fx * state.speed * dt, nz = state.z + fz * state.speed * dt;
-  const blocked = (x, z, h) => hitsBuilding(x + Math.sin(h) * 1.4, z + Math.cos(h) * 1.4, 1.1) || hitsBuilding(x - Math.sin(h) * 1.4, z - Math.cos(h) * 1.4, 1.1)
-    || x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1;
-  if (!blocked(nx, nz, nh)) { state.x = nx; state.z = nz; state.heading = nh; }
+  // przeszkoda dla auta w (x, z) z kierunkiem h: na estakadzie tylko barierki i auta na górze, na ziemi wszystko (także filary)
+  const hitAt = (x, z, h) => {
+    const F = [x + Math.sin(h) * 1.4, z + Math.cos(h) * 1.4], B = [x - Math.sin(h) * 1.4, z - Math.cos(h) * 1.4];
+    if (estakada.at(F[0], F[1], state.onBridge).rail || estakada.at(B[0], B[1], state.onBridge).rail) return 'barierka';
+    const e = estakada.at(x, z, state.onBridge);
+    if (e.on && e.y > 2.5) return traffic.hit(F[0], F[1], 1.1, e.y) || traffic.hit(B[0], B[1], 1.1, e.y) ? 'auto' : false;
+    return hitsBuilding(F[0], F[1], 1.1) || hitsBuilding(B[0], B[1], 1.1);
+  };
+  const blocked = (x, z, h) => hitAt(x, z, h) || x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1;
+  // już stoimy w przeszkodzie (np. auto z ruchu wjechało w nas) - pozwalamy wyjechać w każdą stronę, inaczej gra "zawiesza się"
+  const stuck = blocked(state.x, state.z, state.heading);
+  if (stuck || !blocked(nx, nz, nh)) { state.x = nx; state.z = nz; state.heading = nh; }
   else if (!blocked(nx, state.z, state.heading)) { state.x = nx; state.speed *= 0.9; }
   else if (!blocked(state.x, nz, state.heading)) { state.z = nz; state.speed *= 0.9; }
   else {
     if (Math.abs(state.speed) > 2) bump();
-    const kind = hitsBuilding(nx + Math.sin(nh) * 1.4, nz + Math.cos(nh) * 1.4, 1.2) || hitsBuilding(nx - Math.sin(nh) * 1.4, nz - Math.cos(nh) * 1.4, 1.2);
+    const kind = hitAt(nx, nz, nh);
     const dirSign = state.speed >= 0 ? 1 : -1;
     impact(kind, Math.abs(state.speed), state.x + Math.sin(state.heading) * 2.4 * dirSign, state.z + Math.cos(state.heading) * 2.4 * dirSign, dirSign);
-    if (kind && kind !== 'budynek' && Math.abs(state.speed) > 3 && penaltyT <= 0) {
+    if (kind && kind !== 'budynek' && kind !== 'barierka' && Math.abs(state.speed) > 3 && penaltyT <= 0) {
       stars = Math.max(0, stars - 1); starsEl.textContent = stars; penaltyT = 2; loseStar();
       showBanner(`Ups! ${kind[0].toUpperCase() + kind.slice(1)}! -1 ⭐`);
     }
-    state.speed *= kind && kind !== 'budynek' ? -0.45 : -0.25; // od płotów i żywopłotów mocniej odbija
+    state.speed *= kind && kind !== 'budynek' && kind !== 'barierka' ? -0.45 : -0.25; // od płotów i żywopłotów mocniej odbija
   }
   penaltyT -= dt;
+  { // estakada: czy jesteśmy na pomoście i na jakiej wysokości
+    const e = estakada.at(state.x, state.z, state.onBridge);
+    state.onBridge = e.on && !e.rail; state.elev = state.onBridge ? e.y : 0;
+    state.pitch = state.onBridge ? estakada.pitchAt(state.x, state.z, state.heading) : 0;
+  }
 
   details.update(state.x, state.z, dt);
-  traffic.update(dt, state.x, state.z);
+  traffic.update(dt, state.x, state.z, state.heading, state.elev);
   trams.update(dt, state.x, state.z);
   fuel.update(dt, playing);
   missions.update(dt, clock.elapsedTime);
-  car.position.set(state.x, ROAD_Y, state.z); // jezdnia leży 20 cm nad gruntem
+  car.position.set(state.x, ROAD_Y + state.elev, state.z); // jezdnia leży 20 cm nad gruntem (+ wysokość estakady)
   car.rotation.y = state.heading;
   for (const w of car.userData.wheels) {
     if (w.front) w.wg.rotation.y = state.steer * 0.5;
@@ -682,10 +712,10 @@ function update(dt) {
 
   // kamera za autem
   const camDist = 9 + Math.abs(state.speed) * 0.2;
-  const desired = new THREE.Vector3(state.x - Math.sin(state.heading) * camDist, 4.2 + Math.abs(state.speed) * 0.05, state.z - Math.cos(state.heading) * camDist);
+  const desired = new THREE.Vector3(state.x - Math.sin(state.heading) * camDist, 4.2 + state.elev + Math.abs(state.speed) * 0.05, state.z - Math.cos(state.heading) * camDist);
   const fov = 60 + Math.abs(state.speed) * 0.6;
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
-  const look = new THREE.Vector3(state.x + Math.sin(state.heading) * 5, 1.2, state.z + Math.cos(state.heading) * 5);
+  const look = new THREE.Vector3(state.x + Math.sin(state.heading) * 5, 1.2 + state.elev, state.z + Math.cos(state.heading) * 5);
   if (!camInit) { camPos.copy(desired); camLook.copy(look); camInit = true; }
   const k = 1 - Math.exp(-dt * 5);
   camPos.lerp(desired, k); camLook.lerp(look, k);
@@ -730,7 +760,7 @@ function loop() {
   extras.update(dt, t, stars, playing);
   if (bannerT > 0 && (bannerT -= dt) <= 0) bannerEl.classList.remove('show');
   if (playing && (mmT -= dt) <= 0) { drawMinimap(); mmT = 0.1; }
-  if (auto !== null) document.title = (window.__stats || '') + ` dbg x=${state.x.toFixed(1)} z=${state.z.toFixed(1)} v=${state.speed.toFixed(2)} t=${t.toFixed(1)} hit=${hitsBuilding(state.x, state.z, 1.5)} tr=${traffic.cars.filter((c) => c.on).slice(0, 3).map((c) => c.x.toFixed(0) + ':' + c.z.toFixed(0) + '@' + c.v.toFixed(1)).join(',')}`;
+  if (auto !== null) document.title = (window.__stats || '') + ` dbg x=${state.x.toFixed(1)} z=${state.z.toFixed(1)} v=${state.speed.toFixed(2)} y=${state.elev.toFixed(2)} t=${t.toFixed(1)} hit=${hitsBuilding(state.x, state.z, 1.5)} tr=${traffic.cars.filter((c) => c.on).slice(0, 3).map((c) => c.x.toFixed(0) + ':' + c.z.toFixed(0) + '@' + c.v.toFixed(1)).join(',')}`;
   sky.update(camera, dt);
   updateChunks(camera);
   renderer.render(scene, camera);
@@ -743,20 +773,22 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+splitLargeMeshes(scene, 430); // budynki, jezdnie, trawniki... w kwadratach - rysujemy tylko widoczne
+
 // tryb testowy: ?auto=N startuje od razu autem N
 const auto = new URLSearchParams(location.search).get('auto');
 const pick = new URLSearchParams(location.search).get('pick');
 if (pick !== null) { menuSel = +pick; openColors(); }
 if (auto !== null) {
   car = makeCar(CARS[+auto || 0]); scene.add(car);
-  Object.assign(state, { x: start.x, z: start.z, heading: start.heading, speed: 0 });
+  Object.assign(state, { x: start.x, z: start.z, heading: start.heading, speed: 0, onBridge: false, elev: 0 });
   menu.style.display = 'none'; document.body.classList.add('playing'); playing = true; started = true;
   const qs = new URLSearchParams(location.search);
   if (qs.has('stop')) { const st = MAP.stops[+qs.get('stop')]; Object.assign(state, { x: st.x + 14, z: -st.y + 6, heading: -2.0 }); }
   if (qs.has('mission')) missions.start((await import('./missions.js')).MISSIONS[+qs.get('mission')]);
   if (qs.has('dice')) missions.dice('Jeśli zgadniesz, Marcin może iść na piwo!');
   if (qs.has('near')) { state.x = missions.target.x + 8; state.z = missions.target.z + 8; missions.update(0.016, 0); if (qs.has('ask')) document.querySelector('#talk .opt').click(); }
-  if (qs.has('at')) { const [ax, az, ah] = qs.get('at').split(',').map(Number); Object.assign(state, { x: ax, z: az, heading: ah }); }
+  if (qs.has('at')) { const [ax, az, ah] = qs.get('at').split(',').map(Number); Object.assign(state, { x: ax, z: az, heading: ah }); const e = estakada.at(ax, az, true); if (e.on && !e.rail) Object.assign(state, { onBridge: true, elev: e.y }); }
   if (qs.has('stats')) window.__wantStats = true;
   if (qs.has('poi')) {
     const near = [...pois].sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z));
@@ -764,6 +796,12 @@ if (auto !== null) {
     let bx = p.x - 16, bz = p.z; for (const [ox, oz] of [[-16, 0], [16, 0], [0, -16], [0, 16]]) if (!hitsBuilding(p.x + ox, p.z + oz, 2)) { bx = p.x + ox; bz = p.z + oz; break; }
     Object.assign(state, { x: bx, z: bz, heading: Math.atan2(p.x - bx, p.z - bz) });
     window.__stats = `pois=${pois.length}/${MAP.pois.length} hit=${hitsBuilding(p.x, p.z, 1.8)}`;
+  }
+  if (qs.has('drive')) { // test: jazda na wprost (opcjonalnie skręt: 1 lewo, -1 prawo) przez N s; ślad: n:wysokość[B = na estakadzie]
+    const [sec, st] = qs.get('drive').split(',').map(Number), tr = [];
+    keys.ArrowUp = true; if (st) keys[st > 0 ? 'ArrowLeft' : 'ArrowRight'] = true;
+    for (let i = 0; i < sec * 30; i++) { update(1 / 30); if (i % 30 === 0) tr.push(`${(-state.z).toFixed(0)}:${state.elev.toFixed(1)}${state.onBridge ? 'B' : ''}`); }
+    keys.ArrowUp = keys.ArrowLeft = keys.ArrowRight = false; window.__stats = 'drive ' + tr.join(' ');
   }
   if (qs.has('crash')) { state.heading = Math.atan2(homeCenter.x - state.x, homeCenter.z - state.z); state.speed = 12; for (let i = 0; i < 90 && hit.t > 0.6; i++) update(1 / 30); for (let i = 0; i < 3; i++) update(1 / 30); window.__stats = `crash t=${hit.t.toFixed(2)} tilt=${hit.tilt.toFixed(2)} boom=${document.querySelectorAll('.boom').length} rotX=${car.rotation.x.toFixed(3)}`; }
   // testy toru A (hold = dymki i telefon nie znikają same)
