@@ -12,7 +12,7 @@ M_PER_DEG_LAT = 111_132.0
 M_PER_DEG_LON = 111_320.0 * math.cos(math.radians(ORIGIN_LAT))
 
 ROAD_WIDTH = {
-    "primary": 14, "secondary": 12, "secondary_link": 8, "tertiary": 10,
+    "primary": 14, "primary_link": 8, "secondary": 12, "secondary_link": 8, "tertiary": 10, "tertiary_link": 7,
     "unclassified": 7, "residential": 7, "living_street": 6, "service": 4.5,
 }
 PATH_TYPES = {"footway", "path", "cycleway", "pedestrian", "steps", "track", "platform"}

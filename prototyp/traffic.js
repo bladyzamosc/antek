@@ -3,14 +3,15 @@
 // Rysowane jako instancje (3 typy nadwozia jak na parkingach) - kilka wywołań rysowania na cały ruch.
 import * as THREE from './lib/three.module.min.js';
 import { makeGenericCarGeometry } from './cars.js';
+import { trafficHeight, trafficPitch } from './estakada.js';
 
 const W = (p) => [p[0], -p[1]];
 const COLORS = [0xf2f2f2, 0x1c1d20, 0xb9bec4, 0x6b7178, 0x23324f, 0x8a1f24, 0x2c5f8a, 0x4e5359, 0xc0262d, 0x2f6b4a];
-const N = 36, NEAR = 260, Y = 0.215;
+const N = 25, NEAR = 260, Y = 0.215; // 25 aut w ruchu (było 36 - mniej o 30%)
 
 export function buildTraffic(scene, MAP) {
   // ulice (bez bardzo wąskich dojazdów) i wierzchołki wspólne - tam można skręcić
-  const roads = MAP.roads.filter((r) => r.w >= 5).map((r) => ({ P: r.p.map(W), w: r.w, one: !!r.one }));
+  const roads = MAP.roads.filter((r) => r.w >= 5).map((r) => ({ P: r.p.map(W), w: r.w, one: !!r.one, bridge: !!r.bridge }));
   const key = (p) => Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2);
   const at = new Map(); // klucz wierzchołka -> [[droga, indeks]]
   roads.forEach((r, ri) => r.P.forEach((p, i) => { const k = key(p); if (!at.has(k)) at.set(k, []); at.get(k).push([ri, i]); }));
@@ -20,7 +21,7 @@ export function buildTraffic(scene, MAP) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const meshes = TYPES.map((g) => { const m = new THREE.InstancedMesh(g, mat, N); m.frustumCulled = false; scene.add(m); return m; });
   const cars = [];
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
+  const eul = new THREE.Euler(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
 
   // pozycja na pasie: odcinek i -> i+dir, przesunięcie w prawo o ćwierć szerokości (jednokierunkowe: środek)
   function place(c) {
@@ -29,6 +30,7 @@ export function buildTraffic(scene, MAP) {
     // prawa strona przy kierunku (dx,dz) w układzie three.js (patrząc w +z, +x jest po lewej) = (-dz, dx)
     c.x = a[0] + dx * c.t + (-dz / l) * off; c.z = a[1] + dz * c.t + (dx / l) * off;
     c.h = Math.atan2(dx, dz); c.segLen = l;
+    c.y = r.bridge ? trafficHeight(c.x, c.z) : 0; c.pitch = r.bridge ? trafficPitch(c.z, c.h) : 0; // estakada
   }
   function spawn(c, px, pz, minD) {
     for (let tries = 0; tries < 60; tries++) {
@@ -70,30 +72,32 @@ export function buildTraffic(scene, MAP) {
   return {
     cars,
     // gracz: px, pz; zwraca nic. Auta hamują, gdy przed nimi jest gracz albo inne auto.
-    update(dt, px, pz) {
+    update(dt, px, pz, ph, py = 0) {
       for (const c of cars) {
         if (!c.on || Math.hypot(c.x - px, c.z - pz) > NEAR + 40) { c.on = spawn(c, px, pz, c.on ? 140 : 40); if (!c.on) continue; }
         const fx = Math.sin(c.h), fz = Math.cos(c.h);
         let gap = 1e9; // odległość do przeszkody przed autem (w jego pasie)
-        const ahead = (x, z) => { const dx = x - c.x, dz = z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (along > 0 && side < 2.2) gap = Math.min(gap, along); };
-        ahead(px, pz);
-        for (const o of cars) if (o !== c && o.on) ahead(o.x, o.z);
+        const ahead = (x, z, y = 0) => { if (Math.abs(y - (c.y || 0)) > 2.5) return; const dx = x - c.x, dz = z - c.z, along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (along > 0 && side < 2.6) gap = Math.min(gap, along); };
+        ahead(px, pz, py); // gracz: środek, przód i tył auta (szerszy margines - żeby nie wjeżdżać w nas z boku)
+        if (ph !== undefined) for (const s of [-2, 2]) ahead(px + Math.sin(ph) * s, pz + Math.cos(ph) * s, py);
+        for (const o of cars) if (o !== c && o.on) ahead(o.x, o.z, o.y || 0);
         const target = gap < 7 ? 0 : gap < 18 ? c.vmax * (gap - 7) / 11 : c.vmax;
         c.v += Math.max(-9 * dt, Math.min(3 * dt, target - c.v));
         c.t += (c.v * dt) / c.segLen;
         while (c.t >= 1) { const over = (c.t - 1) * c.segLen; if (!nextSegment(c)) { c.on = false; break; } place(c); c.t = over / c.segLen; }
         if (!c.on) continue;
         place(c);
-        q.setFromAxisAngle(up, c.h); m4.compose(new THREE.Vector3(c.x, Y, c.z), q, one);
+        if (c.y) q.setFromEuler(eul.set(-c.pitch, c.h, 0, 'YXZ')); else q.setFromAxisAngle(up, c.h);
+        m4.compose(new THREE.Vector3(c.x, Y + (c.y || 0), c.z), q, one);
         meshes[c.type].setMatrixAt(c.slot, m4); meshes[c.type].setColorAt(c.slot, col.setHex(c.color));
       }
       for (const c of cars) if (!c.on) { m4.makeScale(0, 0, 0); meshes[c.type].setMatrixAt(c.slot, m4); }
       for (const m of meshes) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     },
     // czy punkt (x,z) z promieniem r dotyka któregoś auta (prostokąt 4,3 x 1,8 m)
-    hit(x, z, r) {
+    hit(x, z, r, y = 0) { // y: wysokość gracza (estakada) - auta na innym poziomie się nie liczą
       for (const c of cars) {
-        if (!c.on) continue;
+        if (!c.on || Math.abs((c.y || 0) - y) > 2.5) continue;
         const dx = x - c.x, dz = z - c.z, fx = Math.sin(c.h), fz = Math.cos(c.h);
         if (Math.abs(dx * fx + dz * fz) < 2.15 + r && Math.abs(dx * fz - dz * fx) < 0.9 + r) return true;
       }

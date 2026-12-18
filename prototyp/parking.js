@@ -61,7 +61,7 @@ export function buildParking(scene, MAP, avoid) {
       }
       for (let k = 0; k < n; k++) {
         const seed = li * 131 + k * 7 + (row.v0 > r.v0 ? 3 : 0);
-        if (R(seed, 1) > 0.62) continue; // ok. 60% miejsc zajętych
+        if (R(seed, 1) > 0.43) continue; // ok. 43% miejsc zajętych (o 30% mniej aut niż było)
         const u = r.u0 + off + (k + 0.5) * step, v = (row.v0 + row.v1) / 2;
         const [x, z] = at(u, v);
         if (avoid && avoid(x, z)) continue; // nie stawiamy aut na jezdni

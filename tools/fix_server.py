@@ -26,6 +26,10 @@ def merge():
 
 
 class H(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):  # bez cache: po zmianie kodu przeglądarka zawsze bierze nową wersję
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if self.path.startswith("/notes"):  # uwagi do mapy z mapnotes.html

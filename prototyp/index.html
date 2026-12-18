@@ -38,11 +38,11 @@
   @keyframes road { to { background-position: -80px 33px, 0 0; } }
   #menu h1 { margin: 0; font-weight: 800; font-size: clamp(30px, 6vw, 58px); line-height: 1.05; text-align: center;
              color: var(--kreda); -webkit-text-stroke: 3px var(--asfalt); paint-order: stroke fill; text-shadow: 0 5px 0 var(--asfalt); }
-  #cars { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; max-width: 1000px; }
-  .car-btn { width: 240px; padding: 10px 10px 14px; text-align: center; }
-  .car-btn:nth-child(1) { rotate: -2deg; } .car-btn:nth-child(2) { rotate: 1.5deg; } .car-btn:nth-child(3) { rotate: -1deg; }
+  #cars { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; max-width: 1080px; }
+  .car-btn { width: clamp(130px, calc((100vw - 120px) / 4), 240px); padding: 10px 10px 14px; text-align: center; } /* 4 w rzędzie */
+  .car-btn:nth-child(1) { rotate: -2deg; } .car-btn:nth-child(2) { rotate: 1.5deg; } .car-btn:nth-child(3) { rotate: -1deg; } .car-btn:nth-child(4) { rotate: 2deg; }
   .car-btn.sel { background: var(--taxi); }
-  .car-btn .thumb { width: 210px; height: 125px; display: block; margin: 0 auto; }
+  .car-btn .thumb { width: 100%; max-width: 210px; height: auto; aspect-ratio: 210 / 125; display: block; margin: 0 auto; }
   .car-btn b { display: block; font-size: 30px; font-weight: 800; line-height: 1; }
   .car-btn small { display: block; font-size: 17px; font-weight: 600; opacity: .75; }
 
@@ -58,7 +58,36 @@
   .mbtn { padding: 8px 26px; font-size: 26px; font-weight: 800; }
   .mbtn.go { background: var(--zielone); color: var(--kreda); font-size: 34px; padding: 8px 34px; }
 
+  /* menu na telefonie: 4 karty muszą się zmieścić nad ulicą (pionowo 2x2, poziomo 4 w rzędzie) */
+  @media (max-width: 560px), (max-height: 520px) {
+    #menu { gap: 10px; padding-bottom: 84px; }
+    #menu h1 { font-size: clamp(22px, 6vw, 34px); -webkit-text-stroke-width: 2px; text-shadow: 0 3px 0 var(--asfalt); }
+    #cars { gap: 12px; }
+    .car-btn { width: min(240px, calc(50vw - 24px)); padding: 6px 6px 8px; border-width: 3px; border-radius: 16px; }
+    .car-btn .thumb { width: 100%; height: auto; aspect-ratio: 210 / 125; }
+    .car-btn b { font-size: clamp(17px, 5vw, 24px); }
+    .car-btn small { font-size: 13px; }
+    #preview { max-height: 32vh; }
+    .swatch { width: 44px; height: 44px; }
+    .mbtn { font-size: 20px; padding: 6px 16px; } .mbtn.go { font-size: 24px; padding: 6px 20px; }
+  }
+  @media (max-height: 520px) and (min-width: 561px) {
+    #cars { flex-wrap: nowrap; }
+    .car-btn { width: min(200px, calc(25vw - 20px)); }
+    #menu h1 { font-size: 26px; }
+    .car-btn b { font-size: 19px; }
+  }
+
   /* ---------- ekran ładowania: tytuł gry + jadące autko ---------- */
+  #antek { font-weight: 800; line-height: .9; font-size: clamp(64px, 17vw, 170px); letter-spacing: .04em; color: var(--czerwone);
+           -webkit-text-stroke: 6px var(--asfalt); paint-order: stroke fill; text-shadow: 0 9px 0 var(--asfalt); rotate: -3deg;
+           animation: antekIn .8s var(--pop) backwards, antekWobble 2.4s ease-in-out .8s infinite alternate; transition: font-size .5s var(--pop); }
+  @keyframes antekIn { from { transform: scale(.2) rotate(-20deg); opacity: 0; } }
+  @keyframes antekWobble { to { transform: rotate(4deg) scale(1.04); } }
+  body:not(.loading) #antek { font-size: clamp(40px, 9vw, 86px); -webkit-text-stroke-width: 4px; text-shadow: 0 5px 0 var(--asfalt); }
+  @media (max-height: 520px) { #antek { font-size: clamp(44px, 13vh, 90px); } body:not(.loading) #antek { font-size: 34px; -webkit-text-stroke-width: 3px; } body:not(.loading) #logo { display: none; } }
+  @media (max-width: 560px) { body:not(.loading) #logo { font-size: 22px; } }
+  @media (max-height: 820px) { body:not(.loading) #logo { display: none; } body:not(.loading) #antek { font-size: clamp(40px, 8vh, 72px); } }
   #logo { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .3em; font-weight: 800; line-height: 1; text-align: center;
           font-size: clamp(40px, 9vw, 96px); color: var(--taxi); -webkit-text-stroke: 4px var(--asfalt); paint-order: stroke fill;
           text-shadow: 0 7px 0 var(--asfalt); transition: font-size .5s var(--pop), margin .5s; }
@@ -69,14 +98,13 @@
   #loadCar { position: absolute; bottom: 52px; left: 0; z-index: 2; animation: drive 3.2s linear infinite; }
   #loadCar svg { display: block; animation: bounceCar .35s ease-in-out infinite alternate; }
   #loadCar .wheel { animation: spin .45s linear infinite; }
-  @keyframes drive { from { transform: translateX(-180px); } to { transform: translateX(calc(100vw + 20px)); } }
+  @keyframes drive { from { transform: translateX(-220px); } to { transform: translateX(calc(100vw + 20px)); } }
   @keyframes bounceCar { to { transform: translateY(-4px) rotate(-1deg); } }
   @keyframes spin { to { transform: rotate(360deg); } }
   body.loading #menuTitle, body.loading #cars, body.loading #colorStep { display: none !important; }
   body:not(.loading) #loadMsg, body:not(.loading) #loadCar { display: none; }
   body:not(.loading) #logo { font-size: clamp(26px, 4.5vw, 48px); -webkit-text-stroke-width: 3px; text-shadow: 0 4px 0 var(--asfalt); }
 
-  #credits { position: absolute; bottom: 80px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 600; opacity: .6; z-index: 3; }
 
   /* ---------- HUD ---------- */
   #hud { position: fixed; top: 10px; left: 12px; z-index: 5; display: none; align-items: center; gap: 12px; }
@@ -110,6 +138,70 @@
   body.playing #minimap { display: block; }
   @media (pointer: fine) { body.playing .ctl { display: none; } }
 
+  /* ---------- małe telefony: przyciski mniejsze i rozsunięte, żeby nie wchodziły na siebie ----------
+     (body # - mocniej niż style wstrzykiwane przez missions.js / extras.js / fuel.js) */
+  /* poziomo (niski ekran): boczna kolumna ciaśniej, kierownica na prawo od kolumny, klakson obok hamulca (nie pod minimapą) */
+  @media (max-height: 520px) {
+    #starBox { height: 48px; font-size: 30px; padding: 0 14px 0 8px; } #starBox .ico { font-size: 26px; }
+    #speedBox { width: 52px; height: 52px; font-size: 19px; } #speedBox small { font-size: 10px; }
+    body .side { width: 48px; height: 48px; font-size: 22px; }
+    body #bM { top: 70px; } body #misBtn { top: 124px; } body #voiceBtn { top: 178px; } body #albumBtn { top: 232px; }
+    body #fuelBox { left: 74px; top: 70px; font-size: 13px; } body #fuelBox .bar { width: 96px; }
+    body #notes { left: 74px; top: 142px; font-size: 17px; }
+    body #dirtBox { left: 184px; top: 12px; height: 44px; font-size: 18px; }
+    #minimap { width: 150px; height: 108px; }
+    body #head { top: 66px; } body #meter { top: 130px; }
+    #bL, #bR { width: 78px; height: 78px; bottom: 14px; font-size: 36px; }
+    #bL { left: 74px; } #bR { left: 166px; }
+    #bG { right: 14px; bottom: 14px; width: 84px; height: 118px; font-size: 38px; }
+    #bB { right: 110px; bottom: 14px; width: 76px; height: 88px; font-size: 36px; }
+    #bH { right: 198px; bottom: 14px; width: 62px; height: 62px; font-size: 26px; }
+    body #talk { bottom: 6px; padding: 8px 12px; } body #talk .face { flex-basis: 76px; height: 76px; font-size: 52px; }
+    body #talk .say { font-size: 22px; margin-bottom: 8px; }
+  }
+  /* pionowo (wąski ekran): wszystko na dole mieści się w ~360 px szerokości, minimapa mniejsza */
+  @media (max-width: 520px) {
+    #hud { gap: 8px; }
+    #starBox { height: 50px; font-size: 30px; padding: 0 12px 0 8px; } #starBox .ico { font-size: 26px; }
+    #speedBox { width: 54px; height: 54px; font-size: 20px; } #speedBox small { font-size: 10px; }
+    #minimap { width: 130px; height: 94px; border-radius: 16px; }
+    body #dirtBox { left: auto; right: 10px; top: 116px; height: 44px; font-size: 18px; }
+    #bL, #bR { width: 76px; height: 76px; bottom: 18px; font-size: 36px; }
+    #bL { left: 10px; } #bR { left: 96px; }
+    #bG { right: 10px; bottom: 18px; width: 80px; height: 124px; font-size: 38px; }
+    #bB { right: 100px; bottom: 18px; width: 70px; height: 88px; font-size: 34px; }
+    #bH { right: 20px; bottom: 160px; width: 60px; height: 60px; font-size: 26px; }
+    body #phone { right: 10px; }
+    body #talk .face { flex-basis: 84px; height: 84px; font-size: 58px; } body #talk .say { font-size: 24px; }
+  }
+  /* telefon (oba ułożenia): mniejsze przyciski; bak jako mała ikonka z paskiem w górnym rzędzie, obok prędkości */
+  @media (max-height: 520px), (max-width: 520px) {
+    body #fuelBox { top: 14px; left: 180px; flex-direction: row; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 16px; border-width: 3px; box-shadow: 0 3px 0 var(--asfalt); }
+    body #fuelBox span { display: none; }
+    body #fuelBox::before { content: attr(data-icon); font-size: 18px; line-height: 1; }
+    body #fuelBox .bar { width: 44px; height: 10px; }
+    body .side { width: 44px; height: 44px; font-size: 20px; border-width: 3px; box-shadow: 0 4px 0 var(--asfalt); }
+    body #bM { top: 68px; } body #misBtn { top: 118px; } body #voiceBtn { top: 168px; } body #albumBtn { top: 218px; }
+    body #notes { left: 64px; top: 118px; font-size: 16px; }
+    body #dirtBox { height: 38px; font-size: 16px; padding: 0 8px; }
+    .ctl { border-width: 3px; box-shadow: 0 4px 0 var(--asfalt); }
+    #bL, #bR { width: 62px; height: 62px; font-size: 28px; }
+    #bG { width: 68px; height: 96px; font-size: 30px; }
+    #bB { width: 60px; height: 70px; font-size: 28px; }
+    #bH { width: 50px; height: 50px; font-size: 22px; }
+  }
+  @media (max-height: 520px) { /* poziomo */
+    #bL { left: 62px; } #bR { left: 134px; }
+    #bG { right: 12px; } #bB { right: 90px; } #bH { right: 160px; }
+    body #dirtBox { left: 270px; top: 14px; }
+  }
+  @media (max-width: 520px) { /* pionowo */
+    #bL { left: 10px; } #bR { left: 82px; }
+    #bG { right: 10px; } #bB { right: 88px; } #bH { right: 18px; bottom: 126px; }
+    body #dirtBox { left: auto; right: 10px; top: 112px; }
+    body #fuelBox { top: 72px; left: 64px; } body #notes { top: 112px; }
+  }
+
   /* latające gwiazdki i konfetti */
   .boom { position: fixed; z-index: 29; pointer-events: none; padding: 0 14px; font-weight: 800; background: var(--taxi); transform: translate(-50%,-50%); white-space: nowrap; }
   .fly { position: fixed; z-index: 30; font-size: 44px; pointer-events: none; left: 0; top: 0; }
@@ -124,15 +216,20 @@
 <div id="game"></div>
 
 <div id="menu">
+  <div id="antek" aria-label="Antek">ANTEK</div>
   <div id="logo" aria-label="Misja Jana Kazimierza!"></div>
   <div id="loadMsg">Wczytuję grę…</div>
   <div id="loadCar" aria-hidden="true">
-    <svg viewBox="0 0 160 90" width="160" height="90">
-      <path d="M14 58 Q14 40 32 38 L50 20 Q56 14 66 14 L104 14 Q114 14 120 22 L134 38 Q150 40 150 56 L150 64 Q150 68 146 68 L18 68 Q14 68 14 64 Z" fill="#FFC83D" stroke="#1F2A44" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M56 22 L70 22 L70 38 L42 38 Z M78 22 L102 22 Q108 22 112 28 L120 38 L78 38 Z" fill="#9FDBFF" stroke="#1F2A44" stroke-width="4" stroke-linejoin="round"/>
-      <circle cx="146" cy="52" r="5" fill="#FFFDF7" stroke="#1F2A44" stroke-width="3"/>
-      <g class="wheel" style="transform-origin:44px 68px"><circle cx="44" cy="68" r="15" fill="#1F2A44"/><circle cx="44" cy="68" r="7" fill="#FFFDF7"/><rect x="42" y="56" width="4" height="24" fill="#1F2A44"/></g>
-      <g class="wheel" style="transform-origin:120px 68px"><circle cx="120" cy="68" r="15" fill="#1F2A44"/><circle cx="120" cy="68" r="7" fill="#FFFDF7"/><rect x="118" y="56" width="4" height="24" fill="#1F2A44"/></g>
+    <svg viewBox="0 0 200 90" width="200" height="90">
+      <g transform="translate(200 0) scale(-1 1)">
+      <path d="M10 62 Q8 48 22 45 L56 40 Q74 22 96 18 L132 17 Q150 18 162 30 L176 42 Q192 45 192 58 L192 66 Q192 70 187 70 L15 70 Q10 70 10 66 Z" fill="#4E5359" stroke="#1F2A44" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M66 40 L92 24 L108 23 L108 40 Z M116 23 L132 23 Q146 24 154 32 L162 40 L116 40 Z" fill="#9FDBFF" stroke="#1F2A44" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M22 54 L188 54" stroke="#B87333" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <path d="M176 47 L191 50" stroke="#FFFDF7" stroke-width="4" stroke-linecap="round"/>
+      <path d="M10 50 L20 49" stroke="#E8413C" stroke-width="4" stroke-linecap="round"/>
+      <g class="wheel" style="transform-origin:48px 70px"><circle cx="48" cy="70" r="16" fill="#1F2A44"/><circle cx="48" cy="70" r="8" fill="#B87333"/><rect x="46" y="57" width="4" height="26" fill="#1F2A44"/></g>
+      <g class="wheel" style="transform-origin:156px 70px"><circle cx="156" cy="70" r="16" fill="#1F2A44"/><circle cx="156" cy="70" r="8" fill="#B87333"/><rect x="154" y="57" width="4" height="26" fill="#1F2A44"/></g>
     </svg>
   </div>
   <h1 id="menuTitle">Którym autem jedziemy?</h1>
@@ -145,7 +242,6 @@
       <div id="goBtn" class="mbtn go sticker press" tabindex="0">Jedziemy! 🚗</div>
     </div>
   </div>
-  <div id="credits">Mapa © współtwórcy OpenStreetMap (ODbL). Kolory budynków ze zdjęć Mapillary (CC BY-SA). Logotypy: Wikimedia Commons, Simple Icons.</div>
 </div>
 
 <div id="hud">

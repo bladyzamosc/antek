@@ -13,6 +13,8 @@ const PALETTE = {
   4: [0xbdb7ab, 0xc8c2b6], 5: [0xefe6d6, 0xf2efe8], 6: [0xb5653f], 7: [0xf1ede4, 0xe8eef1],
 };
 const FLOOR = 3.0, COLW = 2.7;
+// balustrady balkonów: wesołe, ale nie krzykliwe kolory (jeden kolor na blok)
+const BALC_COLORS = [0xffc83d, 0xff8a65, 0x7fd1ae, 0x7cc4f2, 0xf2a7c3, 0xb9a6f0];
 
 const facadeShader = (sh) => {
   sh.vertexShader = 'attribute vec2 aFac; attribute vec3 aB; attribute vec4 aGround; varying vec2 vFac; varying vec3 vB; varying float vNy; varying vec4 vGround;\n' +
@@ -138,14 +140,15 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
       const cross = -dz * nx + dx * nz > 0; // (B-A)x(D-A) ~ (-dz, 0, dx)
       const tris = cross ? [[A, fA], [B, fB], [D, fD], [B, fB], [Ct, fC], [D, fD]] : [[A, fA], [D, fD], [B, fB], [B, fB], [D, fD], [Ct, fC]];
       for (const [p, f] of tris) pushV(p, n, base, f, bb);
-      // balkony: co druga kolumna okien, od 2. kondygnacji
+      // balkony: co druga kolumna okien, od 2. piętra (parter i 1. piętro bez balkonów); kolor balustrady wspólny dla bloku
       if (balc) {
+        const bcol = BALC_COLORS[(idx * 5 + 3) % BALC_COLORS.length];
         const c0 = Math.ceil(along / COLW), c1 = Math.floor((along + l) / COLW) - 1;
         for (let c = c0; c <= c1; c++) {
           if (c % 2 !== 0) continue;
           const t = ((c + 0.5) * COLW - along) / l;
           if (t * l < 1.2 || (1 - t) * l < 1.2) continue;
-          for (let f = 1; f < levels; f++) balconies.push({ x: a[0] + dx * t + nx * 0.6, z: a[1] + dz * t + nz * 0.6, y: f * FLOOR, rot: Math.atan2(nx, nz) });
+          for (let f = 2; f < levels; f++) balconies.push({ x: a[0] + dx * t + nx * 0.62, z: a[1] + dz * t + nz * 0.62, y: f * FLOOR, rot: Math.atan2(nx, nz), c: bcol });
         }
       }
       along += l;
@@ -190,20 +193,28 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
   rg.setAttribute('color', new THREE.Float32BufferAttribute(roofG.col, 3));
   scene.add(new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
 
-  // balkony: płyta + szklana balustrada
+  // balkony: biała płyta + pełna, kolorowa balustrada z jaśniejszym wierzchem (jak w zabawkowym mieście)
+  // 2 pudełka na balkon (tyle samo trójkątów co wcześniej), bez przezroczystości - taniej dla telefonu
   if (balconies.length) {
-    const slabGeo = new THREE.BoxGeometry(2.3, 0.16, 1.2), railGeo = new THREE.BoxGeometry(2.3, 1.0, 0.04);
-    const slabMat = new THREE.MeshLambertMaterial({ color: 0xdedede });
-    const railMat = new THREE.MeshLambertMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.45, depthWrite: false });
+    const slabGeo = new THREE.BoxGeometry(2.4, 0.2, 1.24);
+    const railGeo = new THREE.BoxGeometry(2.4, 1.05, 0.1);
+    { // wierzch balustrady jaśniejszy (kolor wierzchołków mnożony przez kolor instancji)
+      const pos = railGeo.attributes.position, nor = railGeo.attributes.normal, vc = [];
+      for (let i = 0; i < pos.count; i++) { const top = nor.getY(i) > 0.5, k = top ? 1.0 : pos.getY(i) > 0 ? 0.92 : 0.8; vc.push(k, k, k); }
+      railGeo.setAttribute('color', new THREE.Float32BufferAttribute(vc, 3));
+    }
+    const slabMat = new THREE.MeshLambertMaterial({ color: 0xf2efe8 });
+    const railMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     const slabs = [], rails = [];
     for (const bl of balconies) {
       q.setFromAxisAngle(up, bl.rot);
-      slabs.push({ x: bl.x, z: bl.z, matrix: new THREE.Matrix4().compose(new THREE.Vector3(bl.x, bl.y, bl.z), q, one) });
-      rails.push({ x: bl.x, z: bl.z, matrix: new THREE.Matrix4().compose(new THREE.Vector3(bl.x + Math.sin(bl.rot) * 0.58, bl.y + 0.58, bl.z + Math.cos(bl.rot) * 0.58), q, one) });
+      const sx = Math.sin(bl.rot), sz = Math.cos(bl.rot);
+      slabs.push({ x: bl.x, z: bl.z, matrix: new THREE.Matrix4().compose(new THREE.Vector3(bl.x, bl.y + 0.1, bl.z), q, one) });
+      rails.push({ x: bl.x, z: bl.z, color: new THREE.Color(bl.c), matrix: new THREE.Matrix4().compose(new THREE.Vector3(bl.x + sx * 0.57, bl.y + 0.2 + 0.52, bl.z + sz * 0.57), q, one) });
     }
     addChunked(scene, slabGeo, slabMat, slabs, 300);
-    addChunked(scene, railGeo, railMat, rails, 220);
+    addChunked(scene, railGeo, railMat, rails, 260);
   }
   return { homeCenter, edges, balconyCount: balconies.length };
 }

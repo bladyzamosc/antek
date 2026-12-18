@@ -98,7 +98,7 @@ export class Extras {
     const add = (P, half, road) => { for (let i = 1; i < P.length; i++) {
       const k = Math.floor((P[i][0] + P[i - 1][0]) / 2 / 25) + ',' + Math.floor((P[i][1] + P[i - 1][1]) / 2 / 25);
       if (!this.segs.has(k)) this.segs.set(k, []); this.segs.get(k).push([P[i - 1], P[i], half, road]); } };
-    for (const r of MAP.roads) add(r.p.map(W), r.w / 2 + 0.6, r.w >= 4.5);
+    for (const r of MAP.roads) if (!r.bridge) add(r.p.map(W), r.w / 2 + 0.6, r.w >= 4.5); // bez estakady (przedmioty leżałyby pod pomostem)
     for (const p of MAP.paths) add(p.p.map(W), 1.4, false);
     this.parks = MAP.areas.filter((a) => a.k === 'parking').map((a, i) => {
       const P = a.p.map(W); let best = 0, ax = 0;

@@ -46,6 +46,18 @@ function cupraLogo(g, cx, cy, s, color) {
     g.moveTo(cx + k * 0.08 * s, cy - 0.15 * s); g.lineTo(cx + k * 0.3 * s, cy - 0.5 * s); g.lineTo(cx + k * 0.08 * s, cy - 0.5 * s); g.closePath(); g.fill();
   }
 }
+// MINI: koło z napisem MINI i skrzydła z poziomych pasków (rysowane, bez pliku z logo)
+function miniLogo(g, cx, cy, r, color, bg) {
+  g.fillStyle = color;
+  for (const k of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const y = cy - r * 0.55 + i * r * 0.32, len = r * (1.5 - i * 0.28);
+    g.beginPath(); g.moveTo(cx + k * r * 0.9, y); g.lineTo(cx + k * (r * 0.9 + len), y - r * 0.12);
+    g.lineTo(cx + k * (r * 0.9 + len), y + r * 0.04); g.lineTo(cx + k * r * 0.9, y + r * 0.2); g.closePath(); g.fill();
+  }
+  g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  g.beginPath(); g.arc(cx, cy, r * 0.8, 0, 7); g.fillStyle = bg; g.fill();
+  text(g, 'MINI', cx, cy + r * 0.04, `800 ${Math.round(r * 0.62)}px "Segoe UI",sans-serif`, color, 1);
+}
 const LIGHT = '#f4fbff', RED = '#e01b24', DARK = '#16181c', CHROME = '#d6d9de', COPPER = '#c27a43';
 
 const clipPoly = (g, pts, draw) => {
@@ -122,6 +134,32 @@ const FRONT = {
     if (!drawLogo(g, 'skoda', 256, 15, 26, 26, CHROME)) { g.beginPath(); g.arc(256, 14, 9, 0, 7); g.fillStyle = CHROME; g.fill(); }
     poly(g, [[110, 134], [402, 134], [388, 154], [124, 154]], DARK);
   },
+  // Mini Cooper R56 (2010): duże okrągłe reflektory na krawędzi maski, sześciokątny grill w chromowanej ramce,
+  // cienka górna szczelina z chromem, logo MINI na masce, okrągłe halogeny w zderzaku.
+  // Jednostki tekstury: ~3,3 mm w poziomie, ~4,1 mm w pionie - koła rysujemy jako elipsy (ry = 0,8 rx).
+  mini(g, w) {
+    for (const x of [78, w - 78]) {                                                  // reflektory
+      g.beginPath(); g.ellipse(x, 34, 40, 32, 0, 0, 7); g.fillStyle = CHROME; g.fill();
+      g.beginPath(); g.ellipse(x, 34, 34, 27, 0, 0, 7); g.fillStyle = '#dbe7ef'; g.fill();
+      g.beginPath(); g.ellipse(x + (x < 256 ? 6 : -6), 36, 15, 12, 0, 0, 7); g.fillStyle = LIGHT; g.fill();
+      g.beginPath(); g.ellipse(x + (x < 256 ? -16 : 16), 26, 8, 6, 0, 0, 7); g.fillStyle = '#f7c96a'; g.fill(); // kierunkowskaz
+    }
+    poly(g, [[176, 42], [336, 42], [326, 54], [186, 54]], DARK, CHROME, 4);             // górna szczelina
+    const grille = [[150, 70], [362, 70], [384, 104], [356, 142], [156, 142], [128, 104]]; // sześciokątny grill
+    poly(g, grille, '#141518');
+    clipPoly(g, grille, () => { g.fillStyle = '#4a4f56'; for (let y = 78; y < 142; y += 10) g.fillRect(120, y, 272, 3); });
+    poly(g, grille, null, CHROME, 5);
+    g.fillStyle = '#f4f4f0'; g.fillRect(190, 90, 132, 24);                             // tablica (PL)
+    g.fillStyle = '#1f4ea3'; g.fillRect(190, 90, 12, 24);
+    g.strokeStyle = '#222'; g.lineWidth = 1.5; g.strokeRect(190, 90, 132, 24);
+    text(g, 'WE 1JAR', 264, 103, '700 17px "Segoe UI",sans-serif', '#1c1c1c', 2);
+    for (const x of [92, w - 92]) {                                                  // halogeny
+      g.beginPath(); g.ellipse(x, 124, 15, 12, 0, 0, 7); g.fillStyle = '#1d1f23'; g.fill();
+      g.beginPath(); g.ellipse(x, 124, 10, 8, 0, 0, 7); g.fillStyle = '#eef3f7'; g.fill();
+    }
+    poly(g, [[40, 148], [472, 148], [462, 160], [50, 160]], '#2a2c30');               // dół zderzaka
+    if (!drawLogo(g, 'mini', 256, 20, 90, 22, CHROME)) miniLogo(g, 256, 20, 11, CHROME, DARK);
+  },
 };
 
 const REAR = {
@@ -157,6 +195,24 @@ const REAR = {
     text(g, 'ENYAQ', 120, 100, '600 18px "Segoe UI",sans-serif', CHROME, 3);
     poly(g, [[40, 136], [472, 136], [462, 158], [50, 158]], '#2a2d31');
     poly(g, [[60, 130], [452, 130], [452, 134], [60, 134]], RED);
+  },
+  // Mini R56: pionowe owalne lampy w chromowanej ramce na narożnikach, logo nad tablicą, napis COOPER, czarny dół zderzaka
+  mini(g, w) {
+    for (const x of [44, w - 44]) {
+      g.beginPath(); g.ellipse(x, 52, 30, 46, 0, 0, 7); g.fillStyle = CHROME; g.fill();
+      g.beginPath(); g.ellipse(x, 52, 25, 40, 0, 0, 7); g.fillStyle = '#b3131b'; g.fill();
+      g.beginPath(); g.ellipse(x, 52, 14, 22, 0, 0, 7); g.strokeStyle = '#ff6b6b'; g.lineWidth = 4; g.stroke();
+      g.beginPath(); g.ellipse(x, 72, 10, 6, 0, 0, 7); g.fillStyle = '#f2f2f2'; g.fill(); // cofania
+    }
+    if (!drawLogo(g, 'mini', 256, 30, 90, 22, CHROME)) miniLogo(g, 256, 30, 12, CHROME, DARK);
+    text(g, 'COOPER', 390, 58, '700 18px "Segoe UI",sans-serif', CHROME, 4);
+    g.fillStyle = '#f4f4f0'; g.fillRect(196, 62, 120, 28);
+    g.fillStyle = '#1f4ea3'; g.fillRect(196, 62, 12, 28);
+    text(g, 'WE 1JAR', 266, 77, '700 17px "Segoe UI",sans-serif', '#1c1c1c', 2);
+    poly(g, [[30, 116], [482, 116], [470, 160], [42, 160]], '#25272b');               // czarny dół zderzaka
+    both(g, w, [[60, 124], [110, 124], [110, 130], [60, 130]], '#9b1a1f');            // odblaski
+    g.beginPath(); g.roundRect(300, 136, 40, 14, 7); g.fillStyle = CHROME; g.fill();   // końcówka wydechu
+    g.fillStyle = '#111'; g.beginPath(); g.roundRect(304, 139, 32, 8, 4); g.fill();
   },
 };
 
@@ -199,11 +255,19 @@ const BP = {
     roof: [[235, 142], [250, 128], [270, 117], [290, 107], [320, 97], [350, 84], [380, 68], [410, 57], [450, 53], [520, 52], [590, 55], [640, 59], [690, 63], [740, 68], [770, 72], [780, 80], [792, 122]],
     bottomF: 288, bottomR: 252, clear: 287, pillarB: 470, pillarC: 615, rf: 0.4, rr: 0.3,
     cladding: true, rails: '#c0c4c9', trim: '#1a1a1a' },
+  // Mini Cooper R56 (2010) - z wymiarów katalogowych (1 px = 5 mm), bez rysunku: krótki, pudełkowy 3-drzwiowy hatchback,
+  // prawie pionowa klapa, płaski dach w kontrastowym kolorze, czarne słupki ("pływający dach"), czarne nakładki nadkoli
+  mini: { L: 3.714, W: 1.683, xf: 0, xr: 743, ground: 300, wf: 124, wr: 617, wheelR: 0.3, tumble: 0.82,
+    top: [[0, 162], [14, 142], [40, 130], [80, 124], [160, 114], [230, 104], [400, 101], [600, 100], [715, 100], [732, 110], [743, 150]],
+    roof: [[230, 104], [250, 86], [272, 66], [296, 46], [320, 30], [345, 22], [400, 19], [500, 18], [600, 19], [660, 22], [690, 30], [706, 48], [716, 72], [722, 100]],
+    bottomF: 250, bottomR: 246, clear: 270, pillarB: 470, pillarC: 615, rf: 0.44, rr: 0.26,
+    cladding: true, rails: null, trim: '#1a1a1a', roofColor: '#f2f2f2', blackPillars: true, doors: 2 },
 };
 const RIMS = {
   cupra: { base: '#1d1f22', spoke: '#4a4e54', hub: '#c27a43', ring: '#c27a43', n: 10, lw: 7 },
   audi: { base: '#2b2e33', spoke: '#d9dde1', hub: '#b9bfc5', ring: '#c9ced3', n: 5, lw: 8, pairs: true },
   skoda: { base: '#22252a', spoke: '#c9ced4', hub: '#22252a', n: 6, lw: 9 },
+  mini: { base: '#2a2c30', spoke: '#cfd4d9', hub: '#9aa0a6', ring: '#c9ced3', n: 7, lw: 11 },
 };
 function fromBlueprint(b) {
   const k = b.L / (b.xr - b.xf);
@@ -213,6 +277,7 @@ function fromBlueprint(b) {
     L: b.L, W: b.W, ur: U(b.wr), uf: U(b.wf), wheelR: b.wheelR, tumble: b.tumble, rf: b.rf, rr: b.rr,
     top: pts(b.top), roof: pts(b.roof), bottomF: V(b.bottomF), bottomR: V(b.bottomR), clear: V(b.clear),
     pillarB: U(b.pillarB), pillarC: U(b.pillarC), cladding: b.cladding, rails: b.rails, trim: b.trim,
+    roofColor: b.roofColor, blackPillars: b.blackPillars, doors: b.doors || 4,
   };
 }
 const MODELS = {};
@@ -304,6 +369,9 @@ export function makeCar(def) {
   const inner = new THREE.Group(); inner.position.z = -L / 2; group.add(inner);
   const paintC = new THREE.Color(def.color), blackC = new THREE.Color(0x1a1b1d), glassC = new THREE.Color(0x2c3b4b);
   const trimC = new THREE.Color(m.trim), whiteC = new THREE.Color(0xffffff);
+  // dach w kontrastowym kolorze (Mini): biały, a przy białym lakierze czarny
+  const roofC = m.roofColor ? new THREE.Color(def.color === 0xf2f2f2 ? 0x1c1d20 : m.roofColor) : paintC;
+  const pillarCol = m.blackPillars ? blackC : paintC;
   const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
   const black = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
 
@@ -350,9 +418,9 @@ export function makeCar(def) {
     (u, j, x, y) => {
       if (j === 0 || j === 10) return trimC;                                 // listwa pod szybami
       const isTop = j >= 4 && j <= 6;
-      if (isTop) return u > roofF + 0.05 || u < roofR - 0.05 ? glassC : paintC; // dach vs szyba przednia/tylna
-      if (u > roofF + 0.02) return paintC;                                    // słupek A
-      if (u < roofR + 0.02) return paintC;                                    // słupek D
+      if (isTop) return u > roofF + 0.05 || u < roofR - 0.05 ? glassC : roofC; // dach vs szyba przednia/tylna
+      if (u > roofF + 0.02) return pillarCol;                                   // słupek A
+      if (u < roofR + 0.02) return pillarCol;                                   // słupek D
       if (Math.abs(u - m.pillarB) < 0.07 || Math.abs(u - m.pillarC) < 0.05) return blackC; // słupki B/C (czarne)
       return glassC;
     }, false), lit);
@@ -360,14 +428,14 @@ export function makeCar(def) {
 
   // linie drzwi i klamki
   const lineMat = new THREE.MeshBasicMaterial({ color: 0x15171a });
-  const doorU = [S && m.roof[m.roof.length - 1][0] - 0.05, m.pillarB, m.pillarC + 0.05];
+  const doorU = [S && m.roof[m.roof.length - 1][0] - 0.05, m.pillarB, ...(m.doors === 2 ? [] : [m.pillarC + 0.05])];
   for (const s of [-1, 1]) {
     for (const u of doorU) {
       const b = S.bottom(u) + 0.12, t = S.top(u) - 0.03;
       const ln = new THREE.Mesh(new THREE.BoxGeometry(0.012, t - b, 0.018), lineMat);
       ln.position.set(s * (S.halfW(u) + 0.002), (b + t) / 2, u); inner.add(ln);
     }
-    for (const u of [m.pillarB + 0.28, m.pillarC + 0.32]) {
+    for (const u of m.doors === 2 ? [m.pillarB + 0.28] : [m.pillarB + 0.28, m.pillarC + 0.32]) {
       const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.18), new THREE.MeshLambertMaterial({ color: m.trim === '#d6d9de' ? 0xd6d9de : def.color }));
       h.position.set(s * (S.halfW(u) + 0.012), S.top(u) - 0.17, u); inner.add(h);
     }
@@ -378,7 +446,7 @@ export function makeCar(def) {
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.08), black);
     foot.position.set(s * (hwM + 0.05), yM + 0.04, uM); inner.add(foot);
     const mirGeo = new THREE.SphereGeometry(1, 10, 6); mirGeo.scale(0.11, 0.07, 0.065);
-    const mir = new THREE.Mesh(mirGeo, new THREE.MeshLambertMaterial({ color: def.color }));
+    const mir = new THREE.Mesh(mirGeo, new THREE.MeshLambertMaterial({ color: m.roofColor ? roofC : def.color }));
     mir.position.set(s * (hwM + 0.15), yM + 0.08, uM - 0.02); inner.add(mir);
     // relingi: biegną po dachu (śledzą jego profil) na nóżkach na końcach
     if (m.rails) {

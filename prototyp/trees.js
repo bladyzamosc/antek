@@ -57,6 +57,9 @@ function kindGeometry(kind) {
 }
 
 // nearestRoad (z details.js): drzewa stojące na jezdni (niedokładne punkty OSM) pomijamy
+// pnie drzew i krzaki (x, z, promień) - do kolizji w game.js
+export const TREE_POINTS = [];
+
 export function buildTrees(scene, trees, nearestRoad) {
   const groups = new Map();
   trees.forEach((t, i) => {
@@ -77,6 +80,7 @@ export function buildTrees(scene, trees, nearestRoad) {
     const items = [], shadows = [];
     list.forEach(([x, z, i, young]) => {
       const H = kind.H * (0.7 + rand(i, 2) * 0.55) * (young && !kind.shrub ? 0.45 : 1); // różnorodność; młode drzewa przyuliczne mniejsze
+      TREE_POINTS.push([x, z, kind.shrub ? 0.9 : 0.35]);
       const sq = 0.9 + rand(i, 4) * 0.25;
       q.setFromAxisAngle(up, rand(i, 5) * Math.PI * 2);
       items.push({ x, z, matrix: new THREE.Matrix4().compose(p.set(x, 0, z), q, s.set(H * sq, H, H * sq)),
@@ -84,8 +88,8 @@ export function buildTrees(scene, trees, nearestRoad) {
       const r = radius * H * sq * 0.9;
       shadows.push({ x, z, matrix: new THREE.Matrix4().compose(p.set(x + 0.6, 0.13, z + 0.4), q.identity(), s.set(r, 1, r)) });
     });
-    addChunked(scene, shadowGeo, shadowMat, shadows, 180, { renderOrder: 1 });
-    addChunked(scene, geo, mat, items, 330);
+    if (!window.__LITE) addChunked(scene, shadowGeo, shadowMat, shadows, 180, { renderOrder: 1 }); // na telefonie bez cieni (mniej rysowania)
+    addChunked(scene, geo, mat, items, 330, { tag: 'tree' });
     total += list.length;
   }
   return total;

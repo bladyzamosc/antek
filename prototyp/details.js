@@ -180,8 +180,11 @@ function bladeTexture(st) {
 }
 
 // ---------- główna funkcja ----------
+// słupy latarni (x, z) - do kolizji w game.js
+export const LAMP_POINTS = [];
+
 export function buildDetails(scene, MAP) {
-  const roads = MAP.roads.map((r) => ({ w: r.w, one: !!r.one, ln: r.ln, lf: r.lf, P: r.p.map(W) }));
+  const roads = MAP.roads.map((r) => ({ w: r.w, one: !!r.one, ln: r.ln, lf: r.lf, bridge: !!r.bridge, P: r.p.map(W) }));
   // siatka odcinków ulic - szybkie szukanie najbliższej ulicy (ważne przy dużej mapie)
   const RC = 30, rgrid = new Map();
   for (const r of roads) for (let i = 1; i < r.P.length; i++) {
@@ -189,19 +192,19 @@ export function buildDetails(scene, MAP) {
     const x0 = Math.floor(Math.min(a[0], b[0]) / RC), x1 = Math.floor(Math.max(a[0], b[0]) / RC);
     const z0 = Math.floor(Math.min(a[1], b[1]) / RC), z1 = Math.floor(Math.max(a[1], b[1]) / RC);
     for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
-      const k = gx + ',' + gz; if (!rgrid.has(k)) rgrid.set(k, []); rgrid.get(k).push([a, b, r.w]);
+      const k = gx + ',' + gz; if (!rgrid.has(k)) rgrid.set(k, []); rgrid.get(k).push([a, b, r.w, r.bridge]);
     }
   }
   function nearestRoad(x, z, minW = 0, maxD = 15) {
     let best = null;
     const n = Math.ceil(maxD / RC), cx = Math.floor(x / RC), cz = Math.floor(z / RC);
     for (let gx = cx - n; gx <= cx + n; gx++) for (let gz = cz - n; gz <= cz + n; gz++) {
-      for (const [a, b, w] of rgrid.get(gx + ',' + gz) || []) {
+      for (const [a, b, w, br] of rgrid.get(gx + ',' + gz) || []) {
         if (w < minW) continue;
         const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
         const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
         const px = a[0] + t * dx, pz = a[1] + t * dz, d = Math.hypot(x - px, z - pz);
-        if (d < maxD && (!best || d < best.d)) { const l = Math.sqrt(l2); best = { d, cx: px, cz: pz, w, dir: [dx / l, dz / l], n: [-dz / l, dx / l] }; }
+        if (d < maxD && (!best || d < best.d)) { const l = Math.sqrt(l2); best = { d, cx: px, cz: pz, w, bridge: br, dir: [dx / l, dz / l], n: [-dz / l, dx / l] }; }
       }
     }
     return best;
@@ -211,6 +214,7 @@ export function buildDetails(scene, MAP) {
   // --- krawężniki, linie na jezdni, zebry ---
   const marks = new Batch(), WHITE = C(0xf4f4f4), KERB = C(0xcfd0d2);
   for (const r of roads) {
+    if (r.bridge) continue; // estakada ma własne linie (estakada.js)
     if (r.w >= 6) { // krawężnik: jasny pas wzdłuż krawędzi jezdni
       for (const s of [-1, 1]) stripe(marks, offsetLine(r.P, s * (r.w / 2 + 0.15)), 0.3, 0.17, KERB); // pod asfaltem (0.2) - widać tylko przy krawędzi
     }
@@ -235,7 +239,7 @@ export function buildDetails(scene, MAP) {
   for (const [e, n] of MAP.crossings) {
     const [x, z] = W([e, n]);
     const r = nearestRoad(x, z, 4.5, 6);
-    if (!r || zebraAt.some((p) => Math.hypot(p[0] - r.cx, p[1] - r.cz) < 5)) continue;
+    if (!r || r.bridge || zebraAt.some((p) => Math.hypot(p[0] - r.cx, p[1] - r.cz) < 5)) continue;
     zebraAt.push([r.cx, r.cz]);
     for (let t = -r.w / 2 + 0.5; t <= r.w / 2 - 0.4; t += 1.0) {
       const cx = r.cx + r.n[0] * t, cz = r.cz + r.n[1] * t;
@@ -346,6 +350,7 @@ export function buildDetails(scene, MAP) {
       const ang = r ? Math.atan2(r.n[0] * toRoad, r.n[1] * toRoad) : 0; // główka latarni nad jezdnią
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
       m.compose(new THREE.Vector3(x, 3.5, z), q, one); pole.setMatrixAt(i, m);
+      LAMP_POINTS.push([x, z]);
       const hx = x + Math.sin(ang) * 0.5, hz = z + Math.cos(ang) * 0.5;
       m.compose(new THREE.Vector3(hx, 7, hz), q, one); head.setMatrixAt(i, m);
     });

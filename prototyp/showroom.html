@@ -7,7 +7,7 @@ import * as THREE from './lib/three.module.min.js';
 import { makeCar } from './cars.js';
 import { loadLogos } from './logos.js';
 await loadLogos();
-const CARS = [{ brand: 'cupra', color: 0x4e5359 }, { brand: 'audi', color: 0x4e5359 }, { brand: 'skoda', color: 0x6b6b3a }];
+const CARS = [{ brand: 'cupra', color: 0x4e5359 }, { brand: 'audi', color: 0x4e5359 }, { brand: 'skoda', color: 0x6b6b3a }, { brand: 'mini', color: 0xc0262d }];
 // ?car=1&cam=x,y,z - jedno auto z zadanej kamery (porównanie ze zdjęciem)
 const qs = new URLSearchParams(location.search);
 if (qs.has('car')) {
@@ -20,7 +20,7 @@ if (qs.has('car')) {
   r1.render(s1, c1);
   throw 'ok';
 }
-const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(1500, 900); document.body.appendChild(r.domElement);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(2000, 900); document.body.appendChild(r.domElement);
 r.setScissorTest(true);
 const sc = new THREE.Scene(); sc.background = new THREE.Color(0xcfe3f3);
 sc.add(new THREE.HemisphereLight(0xffffff, 0x888888, 2.4));
