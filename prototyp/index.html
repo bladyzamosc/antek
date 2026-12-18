@@ -267,8 +267,18 @@
       el.appendChild(w);
     } })();
 </script>
-<script src="map-data.js"></script>
-<script src="tram-data.js"></script>
-<script type="module" src="game.js"></script>
+<script>
+  // Wersja gry - zmieniana przy każdej publikacji (tools/publish.sh). Każdy plik gry dostaje ?v=wersja,
+  // więc telefon po aktualizacji od razu pobiera nowe pliki zamiast starych z pamięci podręcznej.
+  window.GAME_V = '2026-12-18-1809';
+  (() => {
+    const v = '?v=' + window.GAME_V, imports = {};
+    for (const m of ['buildings', 'cars', 'chunks', 'details', 'estakada', 'extras', 'fuel', 'kw-streets', 'logos', 'map-edits', 'missions',
+      'parking', 'sky', 'traffic', 'trams', 'trees', 'ui', 'lib/three.module.min']) imports['./' + m + '.js'] = './' + m + '.js' + v;
+    const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports });
+    document.currentScript.after(map);
+    document.write(`<script src="map-data.js${v}"><\/script><script src="tram-data.js${v}"><\/script><script type="module" src="game.js${v}"><\/script>`);
+  })();
+</script>
 </body>
 </html>
