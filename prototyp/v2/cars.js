@@ -58,7 +58,7 @@ function miniLogo(g, cx, cy, r, color, bg) {
   g.beginPath(); g.arc(cx, cy, r * 0.8, 0, 7); g.fillStyle = bg; g.fill();
   text(g, 'MINI', cx, cy + r * 0.04, `800 ${Math.round(r * 0.62)}px "Segoe UI",sans-serif`, color, 1);
 }
-const LIGHT = '#f4fbff', RED = '#e01b24', DARK = '#16181c', CHROME = '#d6d9de', COPPER = '#c27a43';
+const LIGHT = '#ffffff', RED = '#f0202c', DARK = '#14161a', CHROME = '#eef2f6', COPPER = '#e08a4a'; // mocniejszy kontrast detali w nowym stylu
 
 const clipPoly = (g, pts, draw) => {
   g.save(); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip(); draw(); g.restore();
@@ -264,9 +264,9 @@ const BP = {
     cladding: true, rails: null, trim: '#1a1a1a', roofColor: '#f2f2f2', blackPillars: true, doors: 2 },
 };
 const RIMS = {
-  cupra: { base: '#1d1f22', spoke: '#4a4e54', hub: '#c27a43', ring: '#c27a43', n: 10, lw: 7 },
+  cupra: { base: '#1d1f22', spoke: '#7a8089', hub: '#e08a4a', ring: '#e08a4a', n: 10, lw: 7 },
   audi: { base: '#2b2e33', spoke: '#d9dde1', hub: '#b9bfc5', ring: '#c9ced3', n: 5, lw: 8, pairs: true },
-  skoda: { base: '#22252a', spoke: '#c9ced4', hub: '#22252a', n: 6, lw: 9 },
+  skoda: { base: '#22252a', spoke: '#e6ebf0', hub: '#3a3f45', ring: '#d8f1ff', n: 6, lw: 9 },
   mini: { base: '#2a2c30', spoke: '#cfd4d9', hub: '#9aa0a6', ring: '#c9ced3', n: 7, lw: 11 },
 };
 function fromBlueprint(b) {
@@ -367,7 +367,7 @@ export function makeCar(def) {
   const m = MODELS[def.brand], { L } = m, S = carShape(m);
   const group = new THREE.Group();
   const inner = new THREE.Group(); inner.position.z = -L / 2; group.add(inner);
-  const paintC = new THREE.Color(def.color), blackC = new THREE.Color(0x1a1b1d), glassC = new THREE.Color(0x2c3b4b);
+  const paintC = new THREE.Color(def.color), blackC = new THREE.Color(0x1a1b1d), glassC = new THREE.Color(0x5d8fb8);
   const trimC = new THREE.Color(m.trim), whiteC = new THREE.Color(0xffffff);
   // dach w kontrastowym kolorze (Mini): biały, a przy białym lakierze czarny
   const roofC = m.roofColor ? new THREE.Color(def.color === 0xf2f2f2 ? 0x1c1d20 : m.roofColor) : paintC;
@@ -487,7 +487,7 @@ export function makeGenericCarGeometry(base, opt = {}) {
     top: src.top.map(([u, v]) => [u * sL, v * sH]), roof: src.roof.map(([u, v]) => [u * sL, v * sH]), rf: src.rf * sL, rr: src.rr * sL };
   const S = carShape(m), L = m.L;
   const C = (h) => new THREE.Color(h);
-  const PAINT = C(0xffffff), BLACK = C(0x1a1b1d), GLASS = C(0x2c3b4b), LF = C(0xfff3c8), LR = C(0xc42a2f), CHR = C(0x9aa0a6);
+  const PAINT = C(0xffffff), BLACK = C(0x1a1b1d), GLASS = C(0x5d8fb8), LF = C(0xfff0b0), LR = C(0xe63b2e), CHR = C(0xc9d6e2);
   const DARKJ = new Set([0, 1, 2, 3, 17, 18, 19]);
   const faceColor = (u, x, y) => {
     const hw = S.halfW(u), t = S.top(u);
@@ -562,7 +562,7 @@ export function carThumbnail(def, w = 320, h = 190) {
   }
   thumbRenderer.setSize(w, h);
   const sc = new THREE.Scene();
-  sc.add(new THREE.HemisphereLight(0xffffff, 0x888888, 2.4));
+  sc.add(new THREE.HemisphereLight(0xeaf6ff, 0x9ab87a, 2.4));
   const d = new THREE.DirectionalLight(0xffffff, 1.8); d.position.set(3, 5, 4); sc.add(d);
   sc.add(makeCar(def));
   const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 50);
