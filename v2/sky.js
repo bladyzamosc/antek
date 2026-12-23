@@ -1,7 +1,7 @@
 // Słoneczne niebo: kopuła z gradientem i słońcem + kilkanaście niskopoligonowych chmur dryfujących z wiatrem.
 import * as THREE from './lib/three.module.min.js';
 
-export const SKY = { zenith: 0x7ecbf2, horizon: 0xcdeffd, sun: 0xffd94d }; // niebo prototypu
+export const SKY = { zenith: 0x4fb8f0, horizon: 0xbfeaff, sun: 0xffd94d }; // niebo prototypu
 
 export function buildSky(scene, sunDir) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1300, 32, 16), new THREE.ShaderMaterial({
@@ -12,7 +12,7 @@ export function buildSky(scene, sunDir) {
     fragmentShader: `uniform vec3 zen, hor, sunCol, sunDir; varying vec3 vDir;
       void main(){
         float h = max(vDir.y, 0.0);
-        vec3 c = mix(hor, zen, pow(h, 0.55));
+        vec3 c = mix(hor, zen, pow(h, 0.38));
         float s = max(dot(vDir, sunDir), 0.0);
         c = mix(c, vec3(1.0, 0.93, 0.78), pow(1.0 - h, 6.0) * 0.45); // ciepły pas przy horyzoncie
         c += sunCol * (pow(s, 900.0) * 1.8 + pow(s, 40.0) * 0.4 + pow(s, 6.0) * 0.14); // tarcza + poświata
@@ -28,18 +28,18 @@ export function buildSky(scene, sunDir) {
   const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }); // białe kreskówkowe chmury prototypu
   const clouds = [];
   const R = (i, k) => { const x = Math.sin(i * 91.7 + k * 13.3) * 43758.5453; return x - Math.floor(x); };
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 26; i++) {
     const g = new THREE.Group();
     const n = 4 + Math.floor(R(i, 1) * 4);
     for (let j = 0; j < n; j++) {
       const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), cloudMat);
-      const sx = 22 + R(i * 7 + j, 2) * 26;
+      const sx = 30 + R(i * 7 + j, 2) * 34;
       b.scale.set(sx, sx * 0.55, sx * 0.8);
       b.position.set((j - n / 2) * 22 + R(i, j + 3) * 10, R(i, j + 9) * 8, (R(i, j + 5) - 0.5) * 24);
       g.add(b);
     }
-    const a = R(i, 20) * Math.PI * 2, d = 250 + R(i, 21) * 650;
-    g.position.set(Math.cos(a) * d, 190 + R(i, 22) * 90, Math.sin(a) * d);
+    const a = R(i, 20) * Math.PI * 2, d = 220 + R(i, 21) * 620;
+    g.position.set(Math.cos(a) * d, 135 + R(i, 22) * 85, Math.sin(a) * d);
     g.rotation.y = R(i, 23) * Math.PI;
     scene.add(g); clouds.push(g);
   }

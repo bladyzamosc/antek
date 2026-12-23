@@ -65,13 +65,14 @@ document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY.horizon);
-scene.fog = new THREE.Fog(0xaadcf5, LITE ? 110 : 190, LITE ? 280 : 420); // jasna błękitna mgła prototypu
+scene.fog = new THREE.Fog(0xcdeffd, LITE ? 150 : 260, LITE ? 380 : 620); // lekka mgła w kolorze nieba
 if (LITE) setViewScale(0.55);
 window.__LITE = LITE; // trees.js: bez cieni pod drzewami
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 3000);
-scene.add(new THREE.HemisphereLight(0xcfeaff, 0x9aa87a, 1.3)); // jak w prototypie
-const sun = new THREE.DirectionalLight(0xfff2d0, 1.75);
-const fill = new THREE.DirectionalLight(0xbfe0ff, 0.35); fill.position.set(140, 90, -120); scene.add(fill); // miękkie doświetlenie cieni
+scene.add(new THREE.HemisphereLight(0xd8f2ff, 0xf2d8a8, 1.05)); // ciepłe niebo i odbicie od ziemi
+scene.add(new THREE.AmbientLight(0xfff0d6, 0.42)); // płaskie doświetlenie kreskówki (bez szarych ścian)
+const sun = new THREE.DirectionalLight(0xffe9b8, 1.25);
+const fill = new THREE.DirectionalLight(0xbfe0ff, 0.16); fill.position.set(140, 90, -120); scene.add(fill);
 sun.position.set(-160, 200, 120);
 scene.add(sun);
 const sky = buildSky(scene, sun.position);
@@ -186,13 +187,13 @@ const blots = (g, n, size, rMin, rMax, colors) => {
 const TEX = {
   // asfalt: drobne ziarno + ciemniejsze łaty i jaśniejsze przetarcia (kafelek 6 m)
   asphalt: surfaceTex(512, (g, S) => {
-    g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, S, S);
-    blots(g, 14, S, 40, 120, ['rgba(120,120,120,0.18)', 'rgba(255,255,255,0.25)']);
+    g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, S, S);
+    blots(g, 14, S, 40, 120, ['rgba(120,120,120,0.10)', 'rgba(255,255,255,0.2)']);
     speckle(g, 26000, S, 1.6, ['#bdbdbd', '#cfcfcf', '#f7f7f7', '#a8a8a8']);
   }),
   // kostka betonowa 20×10 cm na mijankę, z jaśniejszymi/ciemniejszymi kostkami (kafelek 1,6 m)
   pavers: surfaceTex(512, (g, S) => {
-    g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#c4bba8'; g.fillRect(0, 0, S, S);
     const bw = S / 8, bh = S / 16;
     for (let r = 0; r < 16; r++) for (let c = -1; c < 9; c++) {
       const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * bh, v = 222 + Math.floor((rnd() - 0.5) * 26);
@@ -202,8 +203,8 @@ const TEX = {
   }),
   // trawa: kępy jaśniejsze/ciemniejsze + kreseczki źdźbeł (kafelek 8 m)
   grass: surfaceTex(512, (g, S) => {
-    g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, S, S);
-    blots(g, 40, S, 30, 110, ['rgba(255,255,210,0.4)', 'rgba(40,90,40,0.2)', 'rgba(190,230,140,0.3)']);
+    g.fillStyle = '#f2f2e8'; g.fillRect(0, 0, S, S);
+    blots(g, 40, S, 30, 110, ['rgba(255,255,210,0.35)', 'rgba(40,90,40,0.08)', 'rgba(190,230,140,0.25)']);
     for (let i = 0; i < 16000; i++) {
       const x = rnd() * S, y = rnd() * S, v = 170 + Math.floor(rnd() * 85);
       g.strokeStyle = `rgba(${v},${v},${v - 20},0.55)`; g.lineWidth = 1;
@@ -213,21 +214,22 @@ const TEX = {
 };
 const texMat = (map) => new THREE.MeshLambertMaterial({ vertexColors: true, map, side: THREE.DoubleSide });
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x93d977 })); // płaska soczysta zieleń prototypu
+const groundTex = TEX.grass.clone(); groundTex.repeat.set(320, 320); groundTex.needsUpdate = true;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x86e65e, map: groundTex })); // soczysta zieleń prototypu
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
 // [kolor, wysokość, tekstura]; kolory stonowane (zdjęcia ulic), tekstura dodaje fakturę
-const AREA_STYLE = { // płaskie kolory prototypu, bez tekstur
-  rail: [0xc0ab90, 0.03], dirt: [0xd9c9a3, 0.03], grass: [0x93d977, 0.05], flower: [0xf2a7c3, 0.07],
-  wood: [0x6fbf5e, 0.07], sand: [0xf2ddaa, 0.07], playground: [0xf2c14e, 0.09], pitch: [0x5ecb6e, 0.09],
-  water: [0x4fb3e8, 0.09], parking: [0x8b98a5, 0.205],
+const AREA_STYLE = { // nasycone kolory prototypu + lekka faktura trawy/asfaltu
+  rail: [0xc9a87c, 0.03], dirt: [0xe3cfa0, 0.03], grass: [0x86e65e, 0.05, 'grass'], flower: [0xf7a8c4, 0.07, 'grass'],
+  wood: [0x58c256, 0.07, 'grass'], sand: [0xf7df9e, 0.07], playground: [0xffc83d, 0.09], pitch: [0x43d66b, 0.09, 'grass'],
+  water: [0x35b6e8, 0.09], parking: [0x7d8b99, 0.205, 'asphalt'],
 };
 {
   const plain = new Batch(), grassB = new Batch(), asphaltB = new Batch(), paversB = new Batch();
   const byTex = { grass: grassB, asphalt: asphaltB };
   for (const a of MAP.areas) {
-    const [hex, y, tex] = AREA_STYLE[a.k] || [0x93d977, 0.05];
+    const [hex, y, tex] = AREA_STYLE[a.k] || [0x86e65e, 0.05, 'grass'];
     const col = C(hex);
     const shape = new THREE.Shape(a.p.map((p) => new THREE.Vector2(p[0], p[1])));
     const g = new THREE.ShapeGeometry(shape);
@@ -236,20 +238,23 @@ const AREA_STYLE = { // płaskie kolory prototypu, bez tekstur
     (byTex[tex] || plain).addGeometry(g, () => col);
   }
   // nawierzchnie: chodnik = szara kostka, droga rowerowa = czerwony asfalt (jak w Warszawie), alejki = żwir, schody = beton
-  const PATH = { f: [2.6, 0xcfd9e2, 0.15, plain], c: [2.2, 0xc94f42, 0.16, plain], p: [2.0, 0xe8d9b0, 0.14, plain], s: [2.4, 0xd7dee5, 0.15, plain] }; // jasnoszare chodniki, czerwona droga rowerowa
+  const PATH = { f: [2.6, 0xf2ead8, 0.15, paversB], c: [2.2, 0xe04a38, 0.16, asphaltB], p: [2.0, 0xf0dcb0, 0.14, plain], s: [2.4, 0xe8e2d4, 0.15, paversB] }; // ciepłe chodniki, czerwona droga rowerowa
   for (const p of MAP.paths) { const [w, hex, y, b] = PATH[p.k] || PATH.f; ribbon(b, p.p, w, y, C(hex)); }
   for (const p of MAP.rails) ribbon(plain, p, 3, 0.17, C(0x9a8874));
   for (const r of MAP.roads) {
     if (r.bridge) continue;
     if (r.w >= 6) { // czerwone drogi rowerowe i jasne chodniki po obu stronach jezdni (znak rozpoznawczy prototypu)
       for (const sd of [-1, 1]) {
-        offsetRibbon(plain, r.p, sd * (r.w / 2 + 2.9), 2.6, 0.17, C(0xd7dee5));
-        offsetRibbon(plain, r.p, sd * (r.w / 2 + 0.85), 1.7, 0.185, C(0xd94f3d));
+        offsetRibbon(paversB, r.p, sd * (r.w / 2 + 2.9), 2.6, 0.17, C(0xf2ead8));
+        offsetRibbon(asphaltB, r.p, sd * (r.w / 2 + 0.85), 1.7, 0.185, C(0xe04a38));
       }
     }
-    ribbon(plain, r.p, r.w, 0.2, C(0x3f464e), 'all'); // ciemny płaski asfalt prototypu
+    ribbon(asphaltB, r.p, r.w, 0.2, C(0x3d4652), 'all'); // ciemny asfalt prototypu
   }
-  scene.add(plain.mesh(flatMat)); // wszystko płaskie, bez tekstur nawierzchni
+  scene.add(plain.mesh(flatMat));
+  scene.add(grassB.mesh(texMat(TEX.grass), 8));
+  scene.add(asphaltB.mesh(texMat(TEX.asphalt), 6));
+  scene.add(paversB.mesh(texMat(TEX.pavers), 2.6));
 }
 
 await step('Stawiam bloki…');

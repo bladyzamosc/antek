@@ -62,7 +62,7 @@ function kindGeometry(kind) {
     g.scale(sx, sy, sz);
     g.translate(x, y, z);
     const [h, s, l] = kind.hsl, jit = (rand(bi, 3) - 0.5) * 0.06;
-    parts.push([g, (py) => col.setHSL(h + jit * 0.3, Math.min(0.85, s + 0.18), Math.min(0.62, l * (0.8 + 0.45 * Math.max(0, (py - (y - sy)) / (2 * sy))) + jit + 0.04))]);
+    parts.push([g, (py) => col.setHSL(h + jit * 0.3, Math.min(0.92, s + 0.28), Math.min(0.66, l * (0.82 + 0.5 * Math.max(0, (py - (y - sy)) / (2 * sy))) + jit + 0.07))]);
   });
   // scalenie z kolorami wierzchołków (płaskie cieniowanie = "niskopoligonowy" styl)
   const pos = [], colors = [];
@@ -92,7 +92,7 @@ export function buildTrees(scene, trees, nearestRoad) {
     groups.get(k).push([t[0], -t[1], i, t[3] === 1]);
   });
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x1f3a1a, transparent: true, opacity: 0.18, depthWrite: false });
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x1f3a1a, transparent: true, opacity: 0.22, depthWrite: false });
   const shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const tint = new THREE.Color();
@@ -111,7 +111,7 @@ export function buildTrees(scene, trees, nearestRoad) {
       const sq = 0.9 + rand(i, 4) * 0.25;
       q.setFromAxisAngle(up, rand(i, 5) * Math.PI * 2);
       items.push({ x, z, matrix: new THREE.Matrix4().compose(p.set(x, 0, z), q, s.set(H * sq, H, H * sq)),
-        color: new THREE.Color(0.95 + rand(i, 6) * 0.2, 1.0 + rand(i, 7) * 0.15, 0.85 + rand(i, 8) * 0.15) });
+        color: new THREE.Color(0.88 + rand(i, 6) * 0.32, 1.0 + rand(i, 7) * 0.18, 0.78 + rand(i, 8) * 0.22) });
       const r = radius * H * sq * 0.9;
       shadows.push({ x, z, matrix: new THREE.Matrix4().compose(p.set(x + 0.6, 0.13, z + 0.4), q.identity(), s.set(r, 1, r)) });
     });
