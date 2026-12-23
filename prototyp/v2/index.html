@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Misja Jana Kazimierza!</title>
+<link rel="stylesheet" href="../fonts/baloo.css">
+<style>
+  /* Zabawkowe miasto: interfejs jak naklejki - gruby granatowy kontur, twardy cień, okrągłe pismo */
+  :root {
+    --asfalt: #1F2A44;   /* kontury, tekst */
+    --taxi: #FFC83D;     /* gwiazdki, wybór */
+    --zielone: #2DBE6C;  /* jedź */
+    --czerwone: #E8413C; /* wstecz, ups */
+    --niebo: #9FDBFF;
+    --kreda: #FFFDF7;
+    --pop: cubic-bezier(.34, 1.56, .64, 1);
+  }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--niebo); touch-action: none;
+               font-family: 'Baloo 2', 'Segoe UI', system-ui, sans-serif; color: var(--asfalt); }
+  #game canvas { display: block; }
+
+  .sticker { background: var(--kreda); border: 4px solid var(--asfalt); border-radius: 22px; box-shadow: 0 6px 0 var(--asfalt); }
+  .press { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+  .press:active, .press.on { transform: translateY(4px); box-shadow: 0 2px 0 var(--asfalt); }
+  :focus-visible { outline: 4px dashed var(--asfalt); outline-offset: 4px; }
+
+  /* ---------- menu ---------- */
+  #menu { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 18px; padding: 16px 16px 90px; background: var(--niebo); overflow: hidden; }
+  #menu::after { /* ulica na dole ekranu */
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 74px; background:
+      linear-gradient(90deg, var(--kreda) 0 40px, transparent 40px 80px) 0 33px / 80px 8px repeat-x, #59606b;
+    border-top: 8px solid #d9d4c4; animation: road 1.6s linear infinite; }
+  @keyframes road { to { background-position: -80px 33px, 0 0; } }
+  #menu h1 { margin: 0; font-weight: 800; font-size: clamp(30px, 6vw, 58px); line-height: 1.05; text-align: center;
+             color: var(--kreda); -webkit-text-stroke: 3px var(--asfalt); paint-order: stroke fill; text-shadow: 0 5px 0 var(--asfalt); }
+  #cars { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; max-width: 1080px; }
+  .car-btn { width: clamp(130px, calc((100vw - 120px) / 4), 240px); padding: 10px 10px 14px; text-align: center; } /* 4 w rzędzie */
+  .car-btn:nth-child(1) { rotate: -2deg; } .car-btn:nth-child(2) { rotate: 1.5deg; } .car-btn:nth-child(3) { rotate: -1deg; } .car-btn:nth-child(4) { rotate: 2deg; }
+  .car-btn.sel { background: var(--taxi); }
+  .car-btn .thumb { width: 100%; max-width: 210px; height: auto; aspect-ratio: 210 / 125; display: block; margin: 0 auto; }
+  .car-btn b { display: block; font-size: 30px; font-weight: 800; line-height: 1; }
+  .car-btn small { display: block; font-size: 17px; font-weight: 600; opacity: .75; }
+
+  #colorStep { display: none; flex-direction: column; align-items: center; gap: 16px; }
+  #stage { position: relative; }
+  #stage::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 6%; height: 16%; border-radius: 50%; background: #1f2a4433; z-index: -1; }
+  #preview { width: min(560px, 82vw); max-height: 40vh; object-fit: contain; display: block; }
+  #swatches { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 820px; }
+  .swatch { width: 58px; height: 58px; border: 4px solid var(--asfalt); box-shadow: 0 5px 0 var(--asfalt); cursor: pointer;
+            border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transition: transform .25s var(--pop); }
+  .swatch.sel { transform: scale(1.22) rotate(-8deg); }
+  .menu-btns { display: flex; gap: 18px; align-items: center; }
+  .mbtn { padding: 8px 26px; font-size: 26px; font-weight: 800; }
+  .mbtn.go { background: var(--zielone); color: var(--kreda); font-size: 34px; padding: 8px 34px; }
+
+  /* menu na telefonie: 4 karty muszą się zmieścić nad ulicą (pionowo 2x2, poziomo 4 w rzędzie) */
+  @media (max-width: 560px), (max-height: 520px) {
+    #menu { gap: 10px; padding-bottom: 84px; }
+    #menu h1 { font-size: clamp(22px, 6vw, 34px); -webkit-text-stroke-width: 2px; text-shadow: 0 3px 0 var(--asfalt); }
+    #cars { gap: 12px; }
+    .car-btn { width: min(240px, calc(50vw - 24px)); padding: 6px 6px 8px; border-width: 3px; border-radius: 16px; }
+    .car-btn .thumb { width: 100%; height: auto; aspect-ratio: 210 / 125; }
+    .car-btn b { font-size: clamp(17px, 5vw, 24px); }
+    .car-btn small { font-size: 13px; }
+    #preview { max-height: 32vh; }
+    .swatch { width: 44px; height: 44px; }
+    .mbtn { font-size: 20px; padding: 6px 16px; } .mbtn.go { font-size: 24px; padding: 6px 20px; }
+  }
+  @media (max-height: 520px) and (min-width: 561px) {
+    #cars { flex-wrap: nowrap; }
+    .car-btn { width: min(200px, calc(25vw - 20px)); }
+    #menu h1 { font-size: 26px; }
+    .car-btn b { font-size: 19px; }
+  }
+
+  /* ---------- ekran ładowania: tytuł gry + jadące autko ---------- */
+  #antek { font-weight: 800; line-height: .9; font-size: clamp(64px, 17vw, 170px); letter-spacing: .04em; color: var(--czerwone);
+           -webkit-text-stroke: 6px var(--asfalt); paint-order: stroke fill; text-shadow: 0 9px 0 var(--asfalt); rotate: -3deg;
+           animation: antekIn .8s var(--pop) backwards, antekWobble 2.4s ease-in-out .8s infinite alternate; transition: font-size .5s var(--pop); }
+  @keyframes antekIn { from { transform: scale(.2) rotate(-20deg); opacity: 0; } }
+  @keyframes antekWobble { to { transform: rotate(4deg) scale(1.04); } }
+  body:not(.loading) #antek { font-size: clamp(40px, 9vw, 86px); -webkit-text-stroke-width: 4px; text-shadow: 0 5px 0 var(--asfalt); }
+  @media (max-height: 520px) { #antek { font-size: clamp(44px, 13vh, 90px); } body:not(.loading) #antek { font-size: 34px; -webkit-text-stroke-width: 3px; } body:not(.loading) #logo { display: none; } }
+  @media (max-width: 560px) { body:not(.loading) #logo { font-size: 22px; } }
+  @media (max-height: 820px) { body:not(.loading) #logo { display: none; } body:not(.loading) #antek { font-size: clamp(40px, 8vh, 72px); } }
+  #logo { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .3em; font-weight: 800; line-height: 1; text-align: center;
+          font-size: clamp(40px, 9vw, 96px); color: var(--taxi); -webkit-text-stroke: 4px var(--asfalt); paint-order: stroke fill;
+          text-shadow: 0 7px 0 var(--asfalt); transition: font-size .5s var(--pop), margin .5s; }
+  #logo .w { display: inline-flex; }
+  #logo .l { display: inline-block; animation: letterIn .55s var(--pop) backwards; }
+  @keyframes letterIn { from { transform: translateY(-80px) scale(.3) rotate(-25deg); opacity: 0; } }
+  #loadMsg { font-size: 26px; font-weight: 800; min-height: 36px; }
+  #loadCar { position: absolute; bottom: 52px; left: 0; z-index: 2; animation: drive 3.2s linear infinite; }
+  #loadCar svg { display: block; animation: bounceCar .35s ease-in-out infinite alternate; }
+  #loadCar .wheel { animation: spin .45s linear infinite; }
+  @keyframes drive { from { transform: translateX(-220px); } to { transform: translateX(calc(100vw + 20px)); } }
+  @keyframes bounceCar { to { transform: translateY(-4px) rotate(-1deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  body.loading #menuTitle, body.loading #cars, body.loading #colorStep { display: none !important; }
+  body:not(.loading) #loadMsg, body:not(.loading) #loadCar { display: none; }
+  body:not(.loading) #logo { font-size: clamp(26px, 4.5vw, 48px); -webkit-text-stroke-width: 3px; text-shadow: 0 4px 0 var(--asfalt); }
+
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; top: 10px; left: 12px; z-index: 5; display: none; align-items: center; gap: 12px; }
+  #starBox { display: flex; align-items: center; gap: 4px; padding: 0 18px 0 10px; height: 60px; background: var(--taxi); font-size: 40px; font-weight: 800; }
+  #starBox .ico { font-size: 34px; }
+  #starBox.bump { animation: bump .45s var(--pop); }
+  #starBox.ouch { animation: ouch .45s; background: var(--czerwone); color: var(--kreda); }
+  @keyframes bump { 40% { transform: scale(1.25) rotate(-6deg); } }
+  @keyframes ouch { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  #speedBox { width: 64px; height: 64px; border-radius: 50%; background: var(--asfalt); color: var(--kreda); border: 4px solid var(--kreda);
+              display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .9; font-weight: 800; font-size: 24px; }
+  #speedBox small { font-size: 12px; font-weight: 600; }
+  #minimap { position: fixed; top: 10px; right: 10px; z-index: 5; display: none; width: 190px; height: 137px; border-radius: 20px; }
+  #banner { position: fixed; top: 14px; /* nad głową bohatera (#head: 84px) */ left: 50%; z-index: 6; translate: -50% 0; scale: .4; opacity: 0; pointer-events: none; text-align: center;
+            padding: 6px 30px; font-size: clamp(26px, 5vw, 44px); font-weight: 800; background: var(--kreda);
+            transition: scale .35s var(--pop), opacity .2s; }
+  #banner.show { scale: 1; opacity: 1; }
+
+  /* ---------- przyciski boczne i sterowanie ---------- */
+  .side { position: fixed; left: 12px; z-index: 5; width: 58px; height: 58px; border-radius: 50%; display: none;
+          align-items: center; justify-content: center; font-size: 28px; }
+  #bM { top: 84px; }
+  .ctl { position: fixed; z-index: 5; display: none; align-items: center; justify-content: center; touch-action: none;
+         font-size: 46px; font-weight: 800; }
+  #bL, #bR { width: 96px; height: 96px; border-radius: 50%; background: var(--taxi); bottom: 22px; }
+  #bL { left: 18px; } #bR { left: 132px; }
+  #bG { right: 22px; bottom: 22px; width: 96px; height: 150px; border-radius: 30px 30px 22px 22px; background: var(--zielone); color: var(--kreda); }
+  #bB { right: 136px; bottom: 22px; width: 86px; height: 104px; border-radius: 26px 26px 20px 20px; background: var(--czerwone); color: var(--kreda); }
+  #bH { right: 30px; bottom: 196px; width: 76px; height: 76px; border-radius: 50%; font-size: 34px; }
+  body.playing .ctl, body.playing #hud, body.playing .side { display: flex; }
+  body.playing #minimap { display: block; }
+  @media (pointer: fine) { body.playing .ctl { display: none; } }
+
+  /* ---------- małe telefony: przyciski mniejsze i rozsunięte, żeby nie wchodziły na siebie ----------
+     (body # - mocniej niż style wstrzykiwane przez missions.js / extras.js / fuel.js) */
+  /* poziomo (niski ekran): boczna kolumna ciaśniej, kierownica na prawo od kolumny, klakson obok hamulca (nie pod minimapą) */
+  @media (max-height: 520px) {
+    #starBox { height: 48px; font-size: 30px; padding: 0 14px 0 8px; } #starBox .ico { font-size: 26px; }
+    #speedBox { width: 52px; height: 52px; font-size: 19px; } #speedBox small { font-size: 10px; }
+    body .side { width: 48px; height: 48px; font-size: 22px; }
+    body #bM { top: 70px; } body #misBtn { top: 124px; } body #voiceBtn { top: 178px; } body #albumBtn { top: 232px; }
+    body #fuelBox { left: 74px; top: 70px; font-size: 13px; } body #fuelBox .bar { width: 96px; }
+    body #notes { left: 74px; top: 142px; font-size: 17px; }
+    body #dirtBox { left: 184px; top: 12px; height: 44px; font-size: 18px; }
+    #minimap { width: 150px; height: 108px; }
+    body #head { top: 66px; } body #meter { top: 130px; }
+    #bL, #bR { width: 78px; height: 78px; bottom: 14px; font-size: 36px; }
+    #bL { left: 74px; } #bR { left: 166px; }
+    #bG { right: 14px; bottom: 14px; width: 84px; height: 118px; font-size: 38px; }
+    #bB { right: 110px; bottom: 14px; width: 76px; height: 88px; font-size: 36px; }
+    #bH { right: 198px; bottom: 14px; width: 62px; height: 62px; font-size: 26px; }
+    body #talk { bottom: 6px; padding: 8px 12px; } body #talk .face { flex-basis: 76px; height: 76px; font-size: 52px; }
+    body #talk .say { font-size: 22px; margin-bottom: 8px; }
+  }
+  /* pionowo (wąski ekran): wszystko na dole mieści się w ~360 px szerokości, minimapa mniejsza */
+  @media (max-width: 520px) {
+    #hud { gap: 8px; }
+    #starBox { height: 50px; font-size: 30px; padding: 0 12px 0 8px; } #starBox .ico { font-size: 26px; }
+    #speedBox { width: 54px; height: 54px; font-size: 20px; } #speedBox small { font-size: 10px; }
+    #minimap { width: 130px; height: 94px; border-radius: 16px; }
+    body #dirtBox { left: auto; right: 10px; top: 116px; height: 44px; font-size: 18px; }
+    #bL, #bR { width: 76px; height: 76px; bottom: 18px; font-size: 36px; }
+    #bL { left: 10px; } #bR { left: 96px; }
+    #bG { right: 10px; bottom: 18px; width: 80px; height: 124px; font-size: 38px; }
+    #bB { right: 100px; bottom: 18px; width: 70px; height: 88px; font-size: 34px; }
+    #bH { right: 20px; bottom: 160px; width: 60px; height: 60px; font-size: 26px; }
+    body #phone { right: 10px; }
+    body #talk .face { flex-basis: 84px; height: 84px; font-size: 58px; } body #talk .say { font-size: 24px; }
+  }
+  /* telefon (oba ułożenia): mniejsze przyciski; bak jako mała ikonka z paskiem w górnym rzędzie, obok prędkości */
+  @media (max-height: 520px), (max-width: 520px) {
+    body #fuelBox { top: 14px; left: 180px; flex-direction: row; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 16px; border-width: 3px; box-shadow: 0 3px 0 var(--asfalt); }
+    body #fuelBox span { display: none; }
+    body #fuelBox::before { content: attr(data-icon); font-size: 18px; line-height: 1; }
+    body #fuelBox .bar { width: 44px; height: 10px; }
+    body .side { width: 44px; height: 44px; font-size: 20px; border-width: 3px; box-shadow: 0 4px 0 var(--asfalt); }
+    body #bM { top: 68px; } body #misBtn { top: 118px; } body #voiceBtn { top: 168px; } body #albumBtn { top: 218px; }
+    body #notes { left: 64px; top: 118px; font-size: 16px; }
+    body #dirtBox { height: 38px; font-size: 16px; padding: 0 8px; }
+    .ctl { border-width: 3px; box-shadow: 0 4px 0 var(--asfalt); }
+    #bL, #bR { width: 62px; height: 62px; font-size: 28px; }
+    #bG { width: 68px; height: 96px; font-size: 30px; }
+    #bB { width: 60px; height: 70px; font-size: 28px; }
+    #bH { width: 50px; height: 50px; font-size: 22px; }
+  }
+  @media (max-height: 520px) { /* poziomo */
+    #bL { left: 62px; } #bR { left: 134px; }
+    #bG { right: 12px; } #bB { right: 90px; } #bH { right: 160px; }
+    body #dirtBox { left: 270px; top: 14px; }
+  }
+  @media (max-width: 520px) { /* pionowo */
+    #bL { left: 10px; } #bR { left: 82px; }
+    #bG { right: 10px; } #bB { right: 88px; } #bH { right: 18px; bottom: 126px; }
+    body #dirtBox { left: auto; right: 10px; top: 112px; }
+    body #fuelBox { top: 72px; left: 64px; } body #notes { top: 112px; }
+  }
+
+  /* latające gwiazdki i konfetti */
+  .boom { position: fixed; z-index: 29; pointer-events: none; padding: 0 14px; font-weight: 800; background: var(--taxi); transform: translate(-50%,-50%); white-space: nowrap; }
+  .fly { position: fixed; z-index: 30; font-size: 44px; pointer-events: none; left: 0; top: 0; }
+  .confetti { position: fixed; z-index: 30; width: 12px; height: 18px; pointer-events: none; top: -20px; border-radius: 3px; }
+
+  /* ---------- v2: badge wersji + tryb Lokalni+ ---------- */
+  #verBadge { position: absolute; top: 14px; right: 16px; z-index: 3; padding: 4px 16px; font-size: 19px; font-weight: 800;
+              background: var(--taxi); border: 3px solid var(--asfalt); border-radius: 999px; box-shadow: 0 4px 0 var(--asfalt); }
+  #menuSub { margin: -6px 0 0; font-size: clamp(16px, 2.6vw, 23px); font-weight: 700; text-align: center; max-width: 760px; padding: 0 14px; }
+  body.lokalni #antek { color: #ff6b57; font-size: clamp(44px, 11vw, 110px); }
+  body.lokalni:not(.loading) #antek { font-size: clamp(34px, 7vw, 64px); }
+  body.lokalni #verBadge { background: #ff6b57; color: #fffdf7; }
+  body.lokalni #starBox { background: #ff6b57; color: #fffdf7; }
+  /* tryb publiczny: bez misji rodzinnych, telefonu, albumu, baku i brudu */
+  body.lokalni #misBtn, body.lokalni #voiceBtn, body.lokalni #albumBtn, body.lokalni #fuelBox,
+  body.lokalni #dirtBox, body.lokalni #phone, body.lokalni #chat, body.lokalni #talk,
+  body.lokalni #head, body.lokalni #notes, body.lokalni #meter, body.lokalni #misPanel, body.lokalni #dice { display: none !important; }
+  #badgePanel { position: fixed; z-index: 24; inset: 0; background: #1f2a4466; display: none; align-items: center; justify-content: center; padding: 16px; }
+  #badgePanel .box { padding: 22px 28px; max-width: 560px; text-align: center; }
+  #badgePanel .badge-ico { font-size: 72px; line-height: 1; }
+  #badgePanel h2 { margin: 6px 0; font-size: 36px; font-weight: 800; }
+  #badgePanel p { margin: 0 0 18px; font-size: 20px; font-weight: 600; line-height: 1.35; }
+  #badgePanel .badge-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  #badgePanel a.mbtn { text-decoration: none; color: #fffdf7; background: #ff6b57; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body class="loading">
+<div id="game"></div>
+
+<div id="menu">
+  <div id="verBadge">Antek • wersja 2</div>
+  <div id="antek" aria-label="Antek">ANTEK</div>
+  <div id="logo" aria-label="Misja Jana Kazimierza!"></div>
+  <div id="loadMsg">Wczytuję grę…</div>
+  <div id="loadCar" aria-hidden="true">
+    <svg viewBox="0 0 200 90" width="200" height="90">
+      <g transform="translate(200 0) scale(-1 1)">
+      <path d="M10 62 Q8 48 22 45 L56 40 Q74 22 96 18 L132 17 Q150 18 162 30 L176 42 Q192 45 192 58 L192 66 Q192 70 187 70 L15 70 Q10 70 10 66 Z" fill="#4E5359" stroke="#1F2A44" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M66 40 L92 24 L108 23 L108 40 Z M116 23 L132 23 Q146 24 154 32 L162 40 L116 40 Z" fill="#9FDBFF" stroke="#1F2A44" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M22 54 L188 54" stroke="#B87333" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <path d="M176 47 L191 50" stroke="#FFFDF7" stroke-width="4" stroke-linecap="round"/>
+      <path d="M10 50 L20 49" stroke="#E8413C" stroke-width="4" stroke-linecap="round"/>
+      <g class="wheel" style="transform-origin:48px 70px"><circle cx="48" cy="70" r="16" fill="#1F2A44"/><circle cx="48" cy="70" r="8" fill="#B87333"/><rect x="46" y="57" width="4" height="26" fill="#1F2A44"/></g>
+      <g class="wheel" style="transform-origin:156px 70px"><circle cx="156" cy="70" r="16" fill="#1F2A44"/><circle cx="156" cy="70" r="8" fill="#B87333"/><rect x="154" y="57" width="4" height="26" fill="#1F2A44"/></g>
+    </svg>
+  </div>
+  <p id="menuSub"></p>
+  <h1 id="menuTitle">Którym autem jedziemy?</h1>
+  <div id="cars"></div>
+  <div id="colorStep">
+    <div id="stage"><img id="preview" alt=""></div>
+    <div id="swatches"></div>
+    <div class="menu-btns">
+      <div id="backBtn" class="mbtn sticker press" tabindex="0">Inne auto</div>
+      <div id="goBtn" class="mbtn go sticker press" tabindex="0">Jedziemy! 🚗</div>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="starBox" class="sticker"><span class="ico">⭐</span><span id="stars">0</span></div>
+  <div id="speedBox"><span id="speed">0</span><small>km/h</small></div>
+</div>
+<canvas id="minimap" class="sticker" width="380" height="274"></canvas>
+<div id="banner" class="sticker"></div>
+
+<div class="ctl sticker press" id="bL" aria-label="w lewo">◀</div>
+<div class="ctl sticker press" id="bR" aria-label="w prawo">▶</div>
+<div class="ctl sticker press" id="bG" aria-label="jedź">▲</div>
+<div class="ctl sticker press" id="bB" aria-label="wstecz">▼</div>
+<div class="ctl sticker press" id="bH" aria-label="klakson">📯</div>
+<div class="side sticker press" id="bM" aria-label="zmień auto">🚗</div>
+
+<script>
+  // tryb gry (v2): domyślnie Antek, ?tryb=lokalni = publiczny Lokalni+
+  window.LOKALNI = new URLSearchParams(location.search).get('tryb') === 'lokalni';
+  if (window.LOKALNI) {
+    document.body.classList.add('lokalni');
+    document.title = 'Lokalni+ - Odkrywaj Odolany!';
+    document.getElementById('verBadge').textContent = 'Lokalni+ • wersja 1';
+    const a = document.getElementById('antek'); a.textContent = 'Lokalni+'; a.setAttribute('aria-label', 'Lokalni+');
+    document.getElementById('logo').setAttribute('aria-label', 'Odkrywaj Odolany!');
+    document.getElementById('menuSub').textContent = 'Jedź po Odolanach, odwiedzaj lokalne miejsca i zbierz 5 pieczątek ➕, żeby zdobyć odznakę „Odkrywca okolicy”.';
+  } else {
+    document.getElementById('menuSub').textContent = 'Wersja 2: bezpieczniejszy start, miększe zderzenia i piesi na chodnikach.';
+  }
+  // tytuł gry: litery wskakują po kolei (raz, przy starcie)
+  (() => { const el = document.getElementById('logo'); let i = 0;
+    for (const word of (window.LOKALNI ? 'Odkrywaj Odolany!' : 'Misja Jana Kazimierza!').split(' ')) {
+      const w = document.createElement('span'); w.className = 'w';
+      for (const ch of word) { const l = document.createElement('span'); l.className = 'l'; l.textContent = ch; l.style.animationDelay = (i++ * 55) + 'ms'; w.appendChild(l); }
+      el.appendChild(w);
+    } })();
+</script>
+<script>
+  // Wersja gry - zmieniana przy każdej publikacji (tools/publish.sh). Każdy plik gry dostaje ?v=wersja,
+  // więc telefon po aktualizacji od razu pobiera nowe pliki zamiast starych z pamięci podręcznej.
+  window.GAME_V = 'v2-2026-12-23-1'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
+  (() => {
+    const v = '?v=' + window.GAME_V, imports = {};
+    for (const m of ['buildings', 'cars', 'chunks', 'details', 'estakada', 'extras', 'fuel', 'kw-streets', 'logos', 'map-edits', 'missions',
+      'parking', 'pedestrians', 'sky', 'traffic', 'trams', 'trees', 'ui']) imports['./' + m + '.js'] = './' + m + '.js' + v;
+    imports['./lib/three.module.min.js'] = '../lib/three.module.min.js' + v; // three.js współdzielony z wersją główną
+    const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports });
+    document.currentScript.after(map);
+    document.write(`<script src="../map-data.js${v}"><\/script><script src="../tram-data.js${v}"><\/script><script type="module" src="game.js${v}"><\/script>`);
+  })();
+</script>
+</body>
+</html>

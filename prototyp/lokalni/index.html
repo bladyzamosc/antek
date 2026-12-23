@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lokalni+ - Odkrywaj Odolany!</title>
+<meta http-equiv="refresh" content="0; url=../v2/?tryb=lokalni">
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         gap: 14px; background: #9fdbff; color: #1f2a44; font-family: 'Baloo 2', 'Segoe UI', system-ui, sans-serif; text-align: center; padding: 20px; }
+  h1 { margin: 0; font-size: clamp(40px, 9vw, 72px); font-weight: 800; color: #ff6b57;
+       -webkit-text-stroke: 2px #1f2a44; text-shadow: 0 4px 0 #1f2a44; }
+  p { margin: 0; font-size: 20px; font-weight: 700; }
+  a { color: #1f2a44; font-weight: 800; }
+</style>
+<script>
+  // Lokalni+ wersja 1: ta sama gra co v2, w trybie publicznym. Zachowujemy dodatkowe parametry z linku.
+  (() => {
+    const q = new URLSearchParams(location.search);
+    q.set('tryb', 'lokalni');
+    location.replace('../v2/?' + q.toString());
+  })();
+</script>
+</head>
+<body>
+  <h1>Lokalni+</h1>
+  <p>Odkrywaj Odolany! Za chwilę rusza gra…</p>
+  <p><a href="../v2/?tryb=lokalni">Zagraj w Lokalni+ ➕</a></p>
+</body>
+</html>
