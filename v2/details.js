@@ -3,6 +3,7 @@
 import * as THREE from './lib/three.module.min.js';
 import { drawLogo, LOGOS } from './logos.js';
 import { registerFar } from './chunks.js';
+import { STREET_LINES } from './streets.js';
 
 const W = (p) => [p[0], -p[1]];
 const C = (hex) => new THREE.Color(hex);
@@ -212,7 +213,7 @@ export function buildDetails(scene, MAP) {
   const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
   // --- krawężniki, linie na jezdni, zebry ---
-  const marks = new Batch(), WHITE = C(0xf4f4f4), KERB = C(0xcfd0d2);
+  const marks = new Batch(), WHITE = C(0xfff8e6), KERB = C(0xe8e0cc);
   for (const r of roads) {
     if (r.bridge) continue; // estakada ma własne linie (estakada.js)
     if (r.w >= 6) { // krawężnik: jasny pas wzdłuż krawędzi jezdni
@@ -251,7 +252,7 @@ export function buildDetails(scene, MAP) {
 
   // --- płoty (ażurowe, z prętów), murki, żywopłoty + ogrodzenia placów zabaw ---
   const walls = new Batch();
-  const BAR = { wall: [1.8, 0xd8cdb8], hedge: [1.1, 0x3b7f35], retaining_wall: [0.8, 0xa8a8a8] };
+  const BAR = { wall: [1.8, 0xe8dcc0], hedge: [1.1, 0x2f9e4f], retaining_wall: [0.8, 0xc9bda6] };
   const fence = { pos: [], uv: [], nor: [] };
   const fenceSeg = (a, b, h) => { // pionowy pas z UV: u = metry wzdłuż, v = 0..1 wysokości
     const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, n = [-dz / l, 0, dx / l];
@@ -280,7 +281,7 @@ export function buildDetails(scene, MAP) {
       if (kind === 'hedge') { // grubszy żywopłot: druga ściana + wierzch
         const o = offsetLine([pa, pb], 0.6);
         walls.wall(o[0], o[1], 0, h, col);
-        walls.flatQuad(pa, pb, o[1], o[0], h, C(0x5aa64e));
+        walls.flatQuad(pa, pb, o[1], o[0], h, C(0x4fbf62));
       }
     }
   }
@@ -330,7 +331,7 @@ export function buildDetails(scene, MAP) {
   // --- latarnie (instancje) ---
   {
     const n = MAP.lamps.length;
-    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 7, 6), new THREE.MeshLambertMaterial({ color: 0x55606a }), n);
+    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 7, 6), new THREE.MeshLambertMaterial({ color: 0x3d5a6b }), n);
     const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 0.18, 0.9), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }), n);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     MAP.lamps.forEach((p, i) => {
@@ -383,7 +384,7 @@ export function buildDetails(scene, MAP) {
   });
   const alu = new THREE.MeshLambertMaterial({ color: 0xb8bcc2 });
   const graphite = new THREE.MeshLambertMaterial({ color: 0x3a3f45 });
-  const benchMat = new THREE.MeshLambertMaterial({ color: 0x9a7b5c });
+  const benchMat = new THREE.MeshLambertMaterial({ color: 0xb07a45 });
   const sedumMat = new THREE.MeshLambertMaterial({ map: canvasTexture(128, 64, (c) => {
     c.fillStyle = '#6e9b3a'; c.fillRect(0, 0, 128, 64);
     const cols = ['#89b04a', '#4f7d2a', '#b5643a', '#d9c23a', '#7aa63f', '#a0442c'];
@@ -494,7 +495,7 @@ export function buildDetails(scene, MAP) {
     }
     return c;
   };
-  const signFrame = new THREE.MeshLambertMaterial({ color: 0x2b2e33 });
+  const signFrame = new THREE.MeshLambertMaterial({ color: 0x17324f }); // granatowa ramka jak kontury UI prototypu
   for (const s of MAP.signs) {
     const [x, z] = W([s.x, s.y]);
     // najbliższa ściana budynku; preferujemy ściany od strony ulicy
@@ -657,4 +658,76 @@ function buildPlaygroundToys(scene, MAP) {
   out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   scene.add(new THREE.Mesh(out, new THREE.MeshLambertMaterial({ vertexColors: true })));
   return edges;
+}
+
+
+// ---------- warszawskie tabliczki z nazwami ulic (styl MSI) + znaki D-6 ----------
+// Białe tablice, granatowy napis „ul. …”, na słupkach przy jezdni; pozycje z przebiegu ulic OSM (streets.js).
+export function buildWarsawSigns(scene, MAP) {
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x5a6672 });
+  const backMat = new THREE.MeshLambertMaterial({ color: 0xf4f1e8 });
+  const texCache = {};
+  const msiTex = (name) => {
+    if (texCache[name]) return texCache[name];
+    const t = canvasTexture(640, 112, (g) => {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 640, 112);
+      g.strokeStyle = '#17324f'; g.lineWidth = 7; g.strokeRect(5, 5, 630, 102);
+      g.fillStyle = '#c8102e'; g.fillRect(5, 5, 16, 102); // czerwony akcent MSI
+      g.fillStyle = '#17324f'; g.textBaseline = 'middle';
+      g.font = '700 34px "Baloo 2", sans-serif'; g.fillText('ul.', 36, 58);
+      fitText(g, name, 500, 52, 800); g.fillText(name, 96, 58);
+    });
+    return (texCache[name] = t);
+  };
+  let count = 0;
+  for (const [name, segs] of STREET_LINES) {
+    const tex = msiTex(name);
+    for (const seg of segs) {
+      const P = seg.map(W);
+      let acc = 40 + (name.length * 13) % 60; // pierwszy słupek nie na samym skrzyżowaniu
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+        if (!l) continue;
+        while (acc < l) {
+          const t = acc / l, cx = a[0] + dx * t, cz = a[1] + dz * t;
+          const nx = -dz / l, nz = dx / l, side = (count % 2) ? 1 : -1;
+          const px = cx + nx * side * 7.5, pz = cz + nz * side * 7.5;
+          if (Math.hypot(px, pz) < 1050) {
+            const g = new THREE.Group(); g.position.set(px, 0, pz);
+            g.rotation.y = Math.atan2(-nx * side, -nz * side); // przód tablicy w stronę jezdni
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.1, 8), poleMat);
+            pole.position.y = 1.55; g.add(pole);
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.6, 0.07), backMat);
+            plate.position.y = 2.85; g.add(plate);
+            for (const sd of [1, -1]) {
+              const face = new THREE.Mesh(new THREE.PlaneGeometry(3.34, 0.56), new THREE.MeshBasicMaterial({ map: tex }));
+              face.position.set(0, 2.85, sd * 0.045); if (sd < 0) face.rotation.y = Math.PI; g.add(face);
+            }
+            scene.add(g); registerFar(g, 240); count++;
+          }
+          acc += 210;
+        }
+        acc -= l;
+      }
+    }
+  }
+  // znaki D-6 „przejście dla pieszych” przy zebrach (niebieski kwadrat, biały trójkąt)
+  const d6 = canvasTexture(128, 128, (g) => {
+    g.fillStyle = '#1f5fbf'; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(4, 4, 120, 120);
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 16); g.lineTo(112, 104); g.lineTo(16, 104); g.closePath(); g.fill();
+    g.font = '52px "Segoe UI Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚶', 64, 78);
+  });
+  MAP.crossings.forEach(([e, n], i) => {
+    if (i % 5 !== 0) return;
+    const [x, z] = W([e, n]);
+    if (Math.hypot(x, z) > 800) return;
+    const g = new THREE.Group(); g.position.set(x + 5.5, 0, z + 5.5);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.9, 8), poleMat);
+    pole.position.y = 1.45; g.add(pole);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.85), new THREE.MeshBasicMaterial({ map: d6, side: THREE.DoubleSide }));
+    sign.position.y = 2.7; g.add(sign);
+    scene.add(g); registerFar(g, 220);
+  });
+  return count;
 }

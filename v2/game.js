@@ -3,7 +3,8 @@
 // Mapa, dane tramwajów, fonty, logo i three.js współdzielone z katalogu nadrzędnego (../).
 import * as THREE from './lib/three.module.min.js';
 import { makeCar, carThumbnail } from './cars.js';
-import { buildDetails, LAMP_POINTS } from './details.js';
+import { buildDetails, buildWarsawSigns, LAMP_POINTS } from './details.js';
+import { STREET_LINES } from './streets.js';
 import { buildBuildings } from './buildings.js';
 import { buildTrees, TREE_POINTS } from './trees.js';
 import { buildParking } from './parking.js';
@@ -59,7 +60,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: !LITE, powerPreference: 'h
 renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping; // v2: lepszy kontrast bez przyciemniania pasteli
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12; // cieplej i jaśniej, jak w prototypie
 renderer.setSize(innerWidth, innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 
@@ -69,8 +70,9 @@ scene.fog = LITE ? new THREE.Fog(SKY.horizon, 90, 240) : new THREE.Fog(SKY.horiz
 if (LITE) setViewScale(0.55);
 window.__LITE = LITE; // trees.js: bez cieni pod drzewami
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 1, 3000);
-scene.add(new THREE.HemisphereLight(0xdff1ff, 0x99aa77, 1.8));
-const sun = new THREE.DirectionalLight(0xfff0d0, 2.5); // słonecznie (v2: pod tone mapping)
+scene.add(new THREE.HemisphereLight(0xcfeaff, 0x7fae5a, 1.65)); // błękit z góry, soczysta zieleń od dołu
+const sun = new THREE.DirectionalLight(0xffe3b3, 2.7); // ciepłe słońce prototypu
+const fill = new THREE.DirectionalLight(0xbfe0ff, 0.5); fill.position.set(140, 90, -120); scene.add(fill); // miękkie doświetlenie cieni
 sun.position.set(-160, 200, 120);
 scene.add(sun);
 const sky = buildSky(scene, sun.position);
@@ -186,7 +188,7 @@ const TEX = {
   // trawa: kępy jaśniejsze/ciemniejsze + kreseczki źdźbeł (kafelek 8 m)
   grass: surfaceTex(512, (g, S) => {
     g.fillStyle = '#dcdcdc'; g.fillRect(0, 0, S, S);
-    blots(g, 40, S, 30, 110, ['rgba(255,255,230,0.35)', 'rgba(60,70,40,0.22)', 'rgba(200,190,140,0.25)']);
+    blots(g, 40, S, 30, 110, ['rgba(255,255,210,0.4)', 'rgba(40,90,40,0.2)', 'rgba(190,230,140,0.3)']);
     for (let i = 0; i < 16000; i++) {
       const x = rnd() * S, y = rnd() * S, v = 170 + Math.floor(rnd() * 85);
       g.strokeStyle = `rgba(${v},${v},${v - 20},0.55)`; g.lineWidth = 1;
@@ -196,22 +198,22 @@ const TEX = {
 };
 const texMat = (map) => new THREE.MeshLambertMaterial({ vertexColors: true, map, side: THREE.DoubleSide });
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0xa9b98a, map: TEX.grass }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x79b85c, map: TEX.grass }));
 TEX.grassGround = TEX.grass.clone(); ground.material.map = TEX.grassGround; TEX.grassGround.repeat.set(500, 500);
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
 // [kolor, wysokość, tekstura]; kolory stonowane (zdjęcia ulic), tekstura dodaje fakturę
 const AREA_STYLE = {
-  rail: [0xb5a48f, 0.03], dirt: [0xb9a07c, 0.03, 'grass'], grass: [0x93b36c, 0.05, 'grass'], flower: [0xd9a0bf, 0.07, 'grass'],
-  wood: [0x6a9455, 0.07, 'grass'], sand: [0xe8d6a0, 0.07], playground: [0xe8c27a, 0.09], pitch: [0x5fae7f, 0.09],
-  water: [0x6aa9d9, 0.09], parking: [0x8d9197, 0.205, 'asphalt'],
+  rail: [0xc0ab90, 0.03], dirt: [0xcbb086, 0.03, 'grass'], grass: [0x7fbf5f, 0.05, 'grass'], flower: [0xf2a7c3, 0.07, 'grass'],
+  wood: [0x5da653, 0.07, 'grass'], sand: [0xf2ddaa, 0.07], playground: [0xf2c14e, 0.09], pitch: [0x4fbf72, 0.09],
+  water: [0x4fb3e8, 0.09], parking: [0x7d8794, 0.205, 'asphalt'],
 };
 {
   const plain = new Batch(), grassB = new Batch(), asphaltB = new Batch(), paversB = new Batch();
   const byTex = { grass: grassB, asphalt: asphaltB };
   for (const a of MAP.areas) {
-    const [hex, y, tex] = AREA_STYLE[a.k] || [0x93b36c, 0.05, 'grass'];
+    const [hex, y, tex] = AREA_STYLE[a.k] || [0x7fbf5f, 0.05, 'grass'];
     const col = C(hex);
     const shape = new THREE.Shape(a.p.map((p) => new THREE.Vector2(p[0], p[1])));
     const g = new THREE.ShapeGeometry(shape);
@@ -220,10 +222,10 @@ const AREA_STYLE = {
     (byTex[tex] || plain).addGeometry(g, () => col);
   }
   // nawierzchnie: chodnik = szara kostka, droga rowerowa = czerwony asfalt (jak w Warszawie), alejki = żwir, schody = beton
-  const PATH = { f: [2.4, 0xc9c7c1, 0.15, paversB], c: [2.0, 0xa9463c, 0.16, asphaltB], p: [1.8, 0xd2c29c, 0.14, asphaltB], s: [2.2, 0xd2d2cf, 0.15, paversB] };
+  const PATH = { f: [2.4, 0xe6ddca, 0.15, paversB], c: [2.0, 0xc94f42, 0.16, asphaltB], p: [1.8, 0xe8d9b0, 0.14, asphaltB], s: [2.2, 0xe0d8c8, 0.15, paversB] }; // kremowe chodniki, czerwona droga rowerowa
   for (const p of MAP.paths) { const [w, hex, y, b] = PATH[p.k] || PATH.f; ribbon(b, p.p, w, y, C(hex)); }
-  for (const p of MAP.rails) ribbon(plain, p, 3, 0.17, C(0x8a7a6a));
-  for (const r of MAP.roads) if (!r.bridge) ribbon(asphaltB, r.p, r.w, 0.2, C(r.w >= 9 ? 0x62666d : 0x6d7178), 'all');
+  for (const p of MAP.rails) ribbon(plain, p, 3, 0.17, C(0x9a8874));
+  for (const r of MAP.roads) if (!r.bridge) ribbon(asphaltB, r.p, r.w, 0.2, C(r.w >= 9 ? 0x4c565f : 0x55606b), 'all');
   scene.add(plain.mesh(flatMat), grassB.mesh(texMat(TEX.grass), 8), asphaltB.mesh(texMat(TEX.asphalt), 6), paversB.mesh(texMat(TEX.pavers), 1.6));
 }
 
@@ -234,6 +236,7 @@ const { homeCenter, edges: buildingEdges } = buildBuildings(scene, MAP, FACADES)
 
 await step('Wieszam szyldy i stawiam przystanki…');
 const details = buildDetails(scene, MAP);
+buildWarsawSigns(scene, MAP); // tabliczki MSI + znaki D-6
 await step('Parkuję auta i sadzę żywopłoty…');
 
 // siatka krawędzi budynków do kolizji
@@ -646,6 +649,26 @@ function drawMinimap() {
   for (const b of MAP.buildings) { g.beginPath(); b.p.forEach((p, i) => { const [x, z] = W(p); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill(); }
   for (const p of pois) { g.fillStyle = p.done ? '#bbb' : LOKALNI ? '#ff6b57' : POI_STYLE[p.c][1]; g.beginPath(); g.arc(p.x, p.z, 7, 0, 7); g.fill(); }
   if (!LOKALNI) { g.fillStyle = '#ff9800'; g.fillRect(homeCenter.x - 9, homeCenter.z - 9, 18, 18); }
+  // nazwy ulic na minimapie (najbliższe, wzdłuż przebiegu ulicy)
+  {
+    const labels = [];
+    for (const [name, segs] of STREET_LINES) {
+      let best = null;
+      for (const seg of segs) for (let i = 1; i < seg.length; i++) {
+        const [ax, az] = W(seg[i - 1]), [bx, bz] = W(seg[i]);
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2, d = Math.hypot(mx - state.x, mz - state.z);
+        if (d < 300 && (!best || d < best.d)) best = { d, mx, mz, ang: Math.atan2(bz - az, bx - ax) };
+      }
+      if (best) labels.push({ name, ...best });
+    }
+    labels.sort((a, b) => a.d - b.d);
+    g.font = '800 25px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const lb of labels.slice(0, 4)) {
+      g.save(); g.translate(lb.mx, lb.mz); g.rotate(lb.ang);
+      g.lineWidth = 7; g.strokeStyle = 'rgba(255,253,244,0.9)'; g.strokeText(lb.name, 0, 0);
+      g.fillStyle = '#17324f'; g.fillText(lb.name, 0, 0); g.restore();
+    }
+  }
   if (missions.target) { g.fillStyle = '#ffb400'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(missions.target.x, missions.target.z, 16, 0, 7); g.fill(); g.stroke(); }
   g.restore();
   g.fillStyle = '#e53935'; g.beginPath(); g.moveTo(180, 116); g.lineTo(190, 142); g.lineTo(170, 142); g.fill();
@@ -666,7 +689,11 @@ if (!LOKALNI) { extras.fuel = fuel; hornHook = () => extras.onHorn(); }
 let stamps = 0, badgeShown = false;
 const STAMP_KEY = 'lokalniPieczatkiV1';
 function stampId(p) { return `${p.n}|${Math.round(p.x)},${Math.round(p.z)}`; }
-function renderStamps() { starsEl.textContent = stamps; }
+function renderStamps() {
+  starsEl.textContent = stamps;
+  const dots = document.getElementById('stampDots');
+  if (dots) dots.innerHTML = [0, 1, 2, 3, 4].map((i) => `<i class="${i < Math.min(stamps, 5) ? 'on' : ''}">${i < Math.min(stamps, 5) ? '➕' : ''}</i>`).join('') + '<b class="pct">%</b>';
+}
 if (LOKALNI) {
   document.querySelector('#starBox .ico').textContent = '➕';
   let saved = [];
@@ -684,10 +711,11 @@ if (LOKALNI) {
   const panel = document.createElement('div');
   panel.id = 'badgePanel';
   panel.innerHTML = `<div class="box sticker">
-    <div class="badge-ico">🏅</div>
+    <div class="medalion"><span class="med-sun"></span><span class="med-hills"></span><span class="med-plus">➕</span><b class="pct-tag">%</b></div>
+    <div class="stamp-row">${'<i class="on">➕</i>'.repeat(5)}</div>
     <h2>Odkrywca okolicy!</h2>
     <p>Odwiedziłeś 5 lokali na Odolanach i zebrałeś 5 pieczątek. Tak działa Lokalni+:
-       w prawdziwej aplikacji zbierasz pieczątki i kupony w lokalach z Twojej okolicy.</p>
+       w prawdziwej aplikacji zbierasz pieczątki, kupony i rabaty % w lokalach z Twojej okolicy — a sąsiedzkie akcje dzieją się tuż obok.</p>
     <div class="badge-btns">
       <a class="mbtn go sticker press" href="https://lokalniplus.pl" target="_blank" rel="noopener">Poznaj Lokalni+ ➕</a>
       <div class="mbtn sticker press" id="badgeClose" tabindex="0">Jadę dalej 🚗</div>

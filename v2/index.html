@@ -10,12 +10,12 @@
 <style>
   /* Zabawkowe miasto: interfejs jak naklejki - gruby granatowy kontur, twardy cień, okrągłe pismo */
   :root {
-    --asfalt: #1F2A44;   /* kontury, tekst */
-    --taxi: #FFC83D;     /* gwiazdki, wybór */
-    --zielone: #2DBE6C;  /* jedź */
-    --czerwone: #E8413C; /* wstecz, ups */
-    --niebo: #9FDBFF;
-    --kreda: #FFFDF7;
+    --asfalt: #17324F;   /* kontury, tekst */
+    --taxi: #FFC93C;     /* gwiazdki, wybór */
+    --zielone: #35C759;  /* jedź */
+    --czerwone: #E63B2E; /* wstecz, ups */
+    --niebo: #8FD3F4;
+    --kreda: #FFFDF4;
     --pop: cubic-bezier(.34, 1.56, .64, 1);
   }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -30,11 +30,15 @@
 
   /* ---------- menu ---------- */
   #menu { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
-          gap: 18px; padding: 16px 16px 90px; background: var(--niebo); overflow: hidden; }
+          gap: 18px; padding: 16px 16px 90px; overflow: hidden;
+          background: linear-gradient(180deg, #7ecbf2 0%, #a8e0f7 60%, #cdeffd 100%); } /* gradient nieba z prototypu */
+  #menu::before { /* słońce i chmurki jak w prototypie */
+    content: ''; position: absolute; top: 26px; left: 7%; width: 74px; height: 74px; border-radius: 50%;
+    background: #ffd94d; box-shadow: 0 0 0 14px rgba(255,217,77,.35), 0 0 60px 30px rgba(255,217,77,.35); pointer-events: none; }
   #menu::after { /* ulica na dole ekranu */
     content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 74px; background:
-      linear-gradient(90deg, var(--kreda) 0 40px, transparent 40px 80px) 0 33px / 80px 8px repeat-x, #59606b;
-    border-top: 8px solid #d9d4c4; animation: road 1.6s linear infinite; }
+      linear-gradient(90deg, #f7f3df 0 40px, transparent 40px 80px) 0 33px / 80px 8px repeat-x, #4c565f;
+    border-top: 8px solid #e6ddca; animation: road 1.6s linear infinite; }
   @keyframes road { to { background-position: -80px 33px, 0 0; } }
   #menu h1 { margin: 0; font-weight: 800; font-size: clamp(30px, 6vw, 58px); line-height: 1.05; text-align: center;
              color: var(--kreda); -webkit-text-stroke: 3px var(--asfalt); paint-order: stroke fill; text-shadow: 0 5px 0 var(--asfalt); }
@@ -56,7 +60,7 @@
   .swatch.sel { transform: scale(1.22) rotate(-8deg); }
   .menu-btns { display: flex; gap: 18px; align-items: center; }
   .mbtn { padding: 8px 26px; font-size: 26px; font-weight: 800; }
-  .mbtn.go { background: var(--zielone); color: var(--kreda); font-size: 34px; padding: 8px 34px; }
+  .mbtn.go { background: var(--czerwone); color: var(--kreda); font-size: 34px; padding: 8px 34px; }
 
   /* menu na telefonie: 4 karty muszą się zmieścić nad ulicą (pionowo 2x2, poziomo 4 w rzędzie) */
   @media (max-width: 560px), (max-height: 520px) {
@@ -226,6 +230,35 @@
   #badgePanel p { margin: 0 0 18px; font-size: 20px; font-weight: 600; line-height: 1.35; }
   #badgePanel .badge-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
   #badgePanel a.mbtn { text-decoration: none; color: #fffdf7; background: #ff6b57; }
+
+  /* ---------- Lokalni+: krem, koralowe słońce, oliwkowe wzgórza, karta pieczątek ---------- */
+  #stampDots { display: none; }
+  body.lokalni #menu { background: linear-gradient(180deg, #fdf3df 0%, #fdeed3 55%, #e9f0dc 100%); }
+  body.lokalni #menu::before { background: #ff7a5c; box-shadow: 0 0 0 14px rgba(255,122,92,.3), 0 0 60px 30px rgba(255,122,92,.3); }
+  body.lokalni #menu::after { border-top: 10px solid #8a9a5b; } /* oliwkowy pas wzgórz nad ulicą */
+  body.lokalni .car-btn { background: #fffaf0; }
+  body.lokalni .car-btn.sel { background: #ffe3d6; }
+  body.lokalni #menuSub { color: #4a5d3a; }
+  body.lokalni #starBox { background: #fffaf0; color: #17324f; }
+  body.lokalni #stampDots { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; }
+  #stampDots i, .stamp-row i { width: 26px; height: 26px; border-radius: 50%; border: 3px dashed #c9bda6; background: #fffdf4;
+    display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; color: #ff6b57; }
+  #stampDots i.on, .stamp-row i.on { border: 3px solid #ff6b57; background: #ffe3d6; transform: rotate(-8deg); }
+  #stampDots .pct { margin-left: 4px; padding: 1px 9px; background: #8a9a5b; color: #fffdf4; border: 3px solid var(--asfalt);
+    border-radius: 4px 14px 14px 4px; font-size: 17px; transform: rotate(-6deg); } /* metka kuponu % */
+  .stamp-row { display: flex; gap: 8px; justify-content: center; margin: 10px 0 2px; }
+  .stamp-row i { width: 34px; height: 34px; font-size: 16px; }
+  .medalion { position: relative; width: 132px; height: 132px; margin: 4px auto 6px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 38%, #fff6e0, #fdeed3 70%); border: 5px solid var(--asfalt);
+    box-shadow: 0 6px 0 var(--asfalt); overflow: hidden; }
+  .med-sun { position: absolute; top: 16px; left: 50%; translate: -50% 0; width: 40px; height: 40px; border-radius: 50%;
+    background: #ff7a5c; box-shadow: 0 0 0 8px rgba(255,122,92,.3); }
+  .med-hills { position: absolute; left: -20px; right: -20px; bottom: -34px; height: 74px; border-radius: 50%;
+    background: radial-gradient(ellipse at 30% 0%, #a8b87a 55%, #8a9a5b 56%); }
+  .med-plus { position: absolute; inset: auto 0 30px; font-size: 30px; }
+  .pct-tag { position: absolute; right: 8px; top: 34px; padding: 0 8px; background: #8a9a5b; color: #fffdf4;
+    border: 3px solid var(--asfalt); border-radius: 4px 12px 12px 4px; transform: rotate(10deg); font-size: 18px; }
+  body.lokalni #badgePanel .box { background: #fffaf0; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -266,7 +299,7 @@
 </div>
 
 <div id="hud">
-  <div id="starBox" class="sticker"><span class="ico">⭐</span><span id="stars">0</span></div>
+  <div id="starBox" class="sticker"><span class="ico">⭐</span><span id="stars">0</span><span id="stampDots"></span></div>
   <div id="speedBox"><span id="speed">0</span><small>km/h</small></div>
 </div>
 <canvas id="minimap" class="sticker" width="380" height="274"></canvas>
@@ -288,7 +321,7 @@
     document.getElementById('verBadge').textContent = 'Lokalni+ • wersja 1';
     const a = document.getElementById('antek'); a.textContent = 'Lokalni+'; a.setAttribute('aria-label', 'Lokalni+');
     document.getElementById('logo').setAttribute('aria-label', 'Odkrywaj Odolany!');
-    document.getElementById('menuSub').textContent = 'Jedź po Odolanach, odwiedzaj lokalne miejsca i zbierz 5 pieczątek ➕, żeby zdobyć odznakę „Odkrywca okolicy”.';
+    document.getElementById('menuSub').textContent = 'Startujemy na Odolanach! Odwiedzaj lokalne miejsca, zbieraj pieczątki ➕ i kupony %, żeby zdobyć odznakę „Odkrywca okolicy”.';
   } else {
     document.getElementById('menuSub').textContent = 'Wersja 2: bezpieczniejszy start, miększe zderzenia i piesi na chodnikach.';
   }
@@ -303,11 +336,11 @@
 <script>
   // Wersja gry - zmieniana przy każdej publikacji (tools/publish.sh). Każdy plik gry dostaje ?v=wersja,
   // więc telefon po aktualizacji od razu pobiera nowe pliki zamiast starych z pamięci podręcznej.
-  window.GAME_V = 'v2-2026-12-23-1'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
+  window.GAME_V = 'v2-2026-12-23-2'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
   (() => {
     const v = '?v=' + window.GAME_V, imports = {};
     for (const m of ['buildings', 'cars', 'chunks', 'details', 'estakada', 'extras', 'fuel', 'kw-streets', 'logos', 'map-edits', 'missions',
-      'parking', 'pedestrians', 'sky', 'traffic', 'trams', 'trees', 'ui']) imports['./' + m + '.js'] = './' + m + '.js' + v;
+      'parking', 'pedestrians', 'sky', 'streets', 'traffic', 'trams', 'trees', 'ui']) imports['./' + m + '.js'] = './' + m + '.js' + v;
     imports['./lib/three.module.min.js'] = '../lib/three.module.min.js' + v; // three.js współdzielony z wersją główną
     const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports });
     document.currentScript.after(map);

@@ -7,10 +7,18 @@ const W = (p) => [p[0], -p[1]];
 const STYLE = { apartments: 0, residential: 0, office: 1, retail: 2, commercial: 2, supermarket: 2, warehouse: 3, industrial: 3,
   service: 4, outbuilding: 4, garage: 4, garages: 4, shed: 4, detached: 5, house: 5, semidetached_house: 5, church: 6,
   school: 7, kindergarten: 7, university: 1, college: 1, hospital: 1 };
+// paleta prototypu: kremowe elewacje z pastelowymi akcentami (brzoskwinia, mięta, masło, róż, błękit)
 const PALETTE = {
-  0: [0xf1f0ec, 0xe3e1dc, 0xd6d2ca, 0xece3d3, 0xc9ccd0, 0xf3ead8, 0xdcd7cf, 0xbfc3c7],
-  1: [0xc7ccd2, 0xb8c0c8], 2: [0xe9e6df, 0xdedad2], 3: [0xb9c3cc, 0xc9cfd3, 0x9fb0bd, 0xd0d0cc],
-  4: [0xbdb7ab, 0xc8c2b6], 5: [0xefe6d6, 0xf2efe8], 6: [0xb5653f], 7: [0xf1ede4, 0xe8eef1],
+  0: [0xf7f1e3, 0xf3e3cf, 0xe6efdc, 0xf9ecd2, 0xf6e3e0, 0xe2ecf5, 0xf1e8d8, 0xe9f0e2],
+  1: [0xdcebf5, 0xcfe0ee], 2: [0xf7ecd9, 0xf3e2c8], 3: [0xd8e2d4, 0xe6e0d0, 0xc9d8e2, 0xe8ddca],
+  4: [0xe8dcc6, 0xdfd2ba], 5: [0xf7ecd9, 0xfaf3e6], 6: [0xc97a52], 7: [0xfaf3e2, 0xe8f2ee],
+};
+const ROOFS = [0xb5653f, 0x8a9a7b, 0x6d7f92, 0xc98a5a, 0x9a7b8f]; // terakota, szałwia, łupek, piasek, śliwka
+// stylizacja koloru ze zdjęcia: rozjaśnij i ociepl, żeby żaden blok nie był czarny/szary jak w rzeczywistości
+const stylize = (c, minL = 0.66) => {
+  const hsl = {}; c.getHSL(hsl);
+  c.setHSL(hsl.h, Math.min(0.5, Math.max(hsl.s, 0.14)), Math.min(0.9, Math.max(hsl.l, minL)));
+  return c.lerp(new THREE.Color(0xf7ecd9), 0.38); // domieszka kremu: elewacje ciepłe jak w prototypie
 };
 const FLOOR = 3.0, COLW = 2.7;
 // balustrady balkonów: wesołe, ale nie krzykliwe kolory (jeden kolor na blok)
@@ -25,28 +33,32 @@ const facadeShader = (sh) => {
     int st = int(vB.y + 0.5);
     bool shop = mod(fl, 2.0) > 0.5, balc = fl > 1.5;
     float fy = fract(y / ${FLOOR.toFixed(1)}), col = floor(a / ${COLW}), fx = fract(a / ${COLW});
-    vec3 sky = mix(vec3(0.16, 0.24, 0.32), vec3(0.62, 0.75, 0.86), smoothstep(0.15, 0.95, fy));
+    vec3 sky = mix(vec3(0.35, 0.58, 0.75), vec3(0.78, 0.92, 0.99), smoothstep(0.15, 0.95, fy)); // jasne, błękitne szyby jak w prototypie
     vec3 c = diffuseColor.rgb;
     if (vGround.a > 0.5 && y < 3.6 && y > 0.45) c = vGround.rgb; // parter w innym kolorze (ze zdjęcia)
-    if (y > H - 0.55) c *= 0.82;                       // attyka
-    else if (y < 0.45) c *= 0.62;                      // cokół
+    if (y > H - 0.55) c = mix(c, vec3(1.0, 0.98, 0.92), 0.45); // jasna attyka
+    else if (y < 0.45) c = mix(c, vec3(0.62, 0.5, 0.42), 0.55); // ciepły cokół
     else if (st == 0 || st == 2) {                     // mieszkalne / handlowe
       if (y < 3.6 && (shop || st == 2)) {              // witryny w parterze
         float m = fract(a / 2.0);
-        c = (m < 0.03 || y > 3.25 || y < 0.6) ? vec3(0.22, 0.23, 0.25) : mix(vec3(0.12, 0.17, 0.2), vec3(0.5, 0.6, 0.66), smoothstep(0.6, 3.2, y));
+        float ah = mod(floor(a / 8.0) * 7.0, 5.0); // kolor markizy zmienia się co lokal
+        vec3 awn = ah < 0.5 ? vec3(0.91, 0.33, 0.18) : ah < 1.5 ? vec3(0.12, 0.62, 0.46) : ah < 2.5 ? vec3(0.98, 0.64, 0.18) : ah < 3.5 ? vec3(0.18, 0.64, 0.78) : vec3(0.96, 0.47, 0.71);
+        if (y > 3.32) c = fract(a / 1.8) < 0.5 ? awn : vec3(1.0, 0.99, 0.95); // cienki pas markizy w paski nad witryną
+        else if (m < 0.03 || y < 0.6) c = vec3(0.16, 0.25, 0.35);
+        else c = mix(vec3(0.98, 0.78, 0.5), vec3(0.45, 0.78, 0.9), smoothstep(0.6, 3.32, y)); // ciepłe wnętrze u dołu, błękit szkła u góry
       } else if (st == 0 && y >= 3.6) {
         bool bcol = balc && mod(col, 2.0) < 0.5;
         float y0 = bcol ? 0.04 : 0.3, x0 = bcol ? 0.16 : 0.24;
         if (fy > y0 && fy < 0.83 && fx > x0 && fx < 1.0 - x0) {
           float e = min(min(fy - y0, 0.83 - fy) * ${FLOOR.toFixed(1)}, min(fx - x0, 1.0 - x0 - fx) * ${COLW});
-          c = (e < 0.07 || abs(fx - 0.5) * ${COLW} < 0.035) ? vec3(0.93) : sky;
+          c = (e < 0.07 || abs(fx - 0.5) * ${COLW} < 0.035) ? vec3(1.0, 0.99, 0.96) : (mod(col * 3.0 + floor(y / ${FLOOR.toFixed(1)}) * 7.0, 9.0) < 0.5 ? vec3(1.0, 0.9, 0.68) : sky); // białe ramy, część okien ciepło oświetlona
         }
       } else if (st == 0 && y < 3.6) {                 // parter mieszkalny: okna + co jakiś czas drzwi klatki
         if (mod(col, 7.0) < 0.5) { if (y < 2.4 && fx > 0.25 && fx < 0.75) c = vec3(0.25, 0.22, 0.2); if (y > 2.4 && y < 2.6) c = vec3(0.3); }
         else if (fy > 0.35 && fy < 0.8 && fx > 0.28 && fx < 0.72) c = sky;
       }
     } else if (st == 1) {                              // biurowiec: pasy szkła z podziałami
-      if (fy > 0.18 && fy < 0.92) c = fract(a / 1.35) < 0.04 ? vec3(0.55, 0.58, 0.62) : mix(vec3(0.2, 0.3, 0.4), vec3(0.6, 0.72, 0.82), fy);
+      if (fy > 0.18 && fy < 0.92) c = fract(a / 1.35) < 0.04 ? vec3(0.92, 0.95, 0.97) : mix(vec3(0.45, 0.68, 0.82), vec3(0.8, 0.92, 0.99), fy);
     } else if (st == 3) {                              // hala: blacha trapezowa + pas okien
       c *= 0.9 + 0.1 * step(0.5, fract(a / 0.35));
       if (y > 3.4 && y < 4.3 && fract(a / 6.0) < 0.6) c = sky;
@@ -113,11 +125,11 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
     }
 
     const pal = PALETTE[st];
-    let base = bd.c ? tmp.set(bd.c).clone() : tmp.setHex(pal[(idx * 7) % pal.length]).clone();
+    let base = bd.c ? stylize(tmp.set(bd.c).clone()) : tmp.setHex(pal[(idx * 7) % pal.length]).clone();
     const fz = FACADES[bd.id]; // kolor odczytany ze zdjęć ulicy (Mapillary)
-    if (fz) base = tmp.set(fz.c).clone();
+    if (fz) base = stylize(tmp.set(fz.c).clone());
     else if (bd.home) base = tmp.setHex(0xf0c48a).clone();
-    if (fz?.g) { const gc = new THREE.Color(fz.g); curGround = [gc.r, gc.g, gc.b, 1]; } else curGround = [0, 0, 0, 0];
+    if (fz?.g) { const gc = stylize(new THREE.Color(fz.g), 0.55); curGround = [gc.r, gc.g, gc.b, 1]; } else curGround = [0, 0, 0, 0];
     const levels = bd.l || Math.max(1, Math.round(bd.h / FLOOR));
     const isHouse = st === 5;
     const wallTop = isHouse ? Math.max(3, bd.h - 2.5) : bd.h + 0.5; // attyka 0,5 m nad dachem płaskim
@@ -155,7 +167,7 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
     }
 
     // dach
-    const roofCol = tmp.setHex(isHouse ? 0x6d4c3d : bd.home ? 0xc9a27a : 0x9a9c9f).clone();
+    const roofCol = tmp.setHex(isHouse ? 0xa85f3d : bd.home ? 0xc98a5a : ROOFS[(idx * 3 + 1) % ROOFS.length]).clone();
     if (isHouse) { // dach kopertowy do środka
       for (let i = 0; i < P.length; i++) {
         const a = P[i], b = P[(i + 1) % P.length];
@@ -203,7 +215,7 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
       for (let i = 0; i < pos.count; i++) { const top = nor.getY(i) > 0.5, k = top ? 1.0 : pos.getY(i) > 0 ? 0.92 : 0.8; vc.push(k, k, k); }
       railGeo.setAttribute('color', new THREE.Float32BufferAttribute(vc, 3));
     }
-    const slabMat = new THREE.MeshLambertMaterial({ color: 0xf2efe8 });
+    const slabMat = new THREE.MeshLambertMaterial({ color: 0xfff8ea });
     const railMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     const slabs = [], rails = [];

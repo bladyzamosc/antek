@@ -1,7 +1,7 @@
 // Słoneczne niebo: kopuła z gradientem i słońcem + kilkanaście niskopoligonowych chmur dryfujących z wiatrem.
 import * as THREE from './lib/three.module.min.js';
 
-export const SKY = { zenith: 0x3d8fe0, horizon: 0xcfe9ff, sun: 0xfff4d6 };
+export const SKY = { zenith: 0x4db2f0, horizon: 0xd9f2fd, sun: 0xffe9a8 }; // paleta prototypu: soczysty błękit + ciepły horyzont
 
 export function buildSky(scene, sunDir) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1300, 32, 16), new THREE.ShaderMaterial({
@@ -14,7 +14,8 @@ export function buildSky(scene, sunDir) {
         float h = max(vDir.y, 0.0);
         vec3 c = mix(hor, zen, pow(h, 0.55));
         float s = max(dot(vDir, sunDir), 0.0);
-        c += sunCol * (pow(s, 900.0) * 1.6 + pow(s, 40.0) * 0.35 + pow(s, 6.0) * 0.12); // tarcza + poświata
+        c = mix(c, vec3(1.0, 0.93, 0.78), pow(1.0 - h, 6.0) * 0.45); // ciepły pas przy horyzoncie
+        c += sunCol * (pow(s, 900.0) * 1.8 + pow(s, 40.0) * 0.4 + pow(s, 6.0) * 0.14); // tarcza + poświata
         if (vDir.y < 0.0) c = hor;
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -24,10 +25,10 @@ export function buildSky(scene, sunDir) {
   scene.add(dome);
 
   // chmury: skupiska spłaszczonych kul, białe z jasnoniebieskim cieniem od spodu
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x7f8fa6, flatShading: true, fog: false });
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xb9cfe0, flatShading: true, fog: false }); // jasne, puszyste chmury
   const clouds = [];
   const R = (i, k) => { const x = Math.sin(i * 91.7 + k * 13.3) * 43758.5453; return x - Math.floor(x); };
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 18; i++) {
     const g = new THREE.Group();
     const n = 4 + Math.floor(R(i, 1) * 4);
     for (let j = 0; j < n; j++) {
