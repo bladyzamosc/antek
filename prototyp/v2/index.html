@@ -431,7 +431,7 @@
 <div class="ctl sticker press" id="bH" aria-label="klakson">📯</div>
 <div class="side sticker press" id="bM" aria-label="zmień auto">🚗</div>
 
-<script src="lokalni-brand.js?v=v2-2026-12-23-5"></script>
+<script src="lokalni-brand.js?v=v2-2026-12-23-6"></script>
 <script>
   // tryb gry (v2): domyślnie Antek, ?tryb=lokalni = publiczny Lokalni+
   window.LOKALNI = new URLSearchParams(location.search).get('tryb') === 'lokalni';
@@ -476,7 +476,7 @@
 <script>
   // Wersja gry - zmieniana przy każdej publikacji (tools/publish.sh). Każdy plik gry dostaje ?v=wersja,
   // więc telefon po aktualizacji od razu pobiera nowe pliki zamiast starych z pamięci podręcznej.
-  window.GAME_V = 'v2-2026-12-23-5'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
+  window.GAME_V = 'v2-2026-12-23-6'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
   (() => {
     const v = '?v=' + window.GAME_V, imports = {};
     for (const m of ['buildings', 'cars', 'chunks', 'details', 'estakada', 'extras', 'fuel', 'kw-streets', 'logos', 'map-edits', 'missions',

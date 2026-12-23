@@ -6,7 +6,7 @@ import { makeGenericCarGeometry } from './cars.js';
 import { trafficHeight, trafficPitch } from './estakada.js';
 
 const W = (p) => [p[0], -p[1]];
-const COLORS = [0xf2f2f2, 0x1c1d20, 0xb9bec4, 0x6b7178, 0x23324f, 0x8a1f24, 0x2c5f8a, 0x4e5359, 0xc0262d, 0x2f6b4a];
+const COLORS = [0xf7f3e8, 0xe8413c, 0x2c7fbf, 0xffc83d, 0x2dbe6c, 0xff8a3d, 0x8e5bd6, 0x1abc9c, 0xff7eb6, 0x34495e, 0xc0262d, 0xf2f2f2];
 const N = 25, NEAR = 260, Y = 0.215; // 25 aut w ruchu (było 36 - mniej o 30%)
 
 export function buildTraffic(scene, MAP) {

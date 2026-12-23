@@ -487,7 +487,7 @@ export function makeGenericCarGeometry(base, opt = {}) {
     top: src.top.map(([u, v]) => [u * sL, v * sH]), roof: src.roof.map(([u, v]) => [u * sL, v * sH]), rf: src.rf * sL, rr: src.rr * sL };
   const S = carShape(m), L = m.L;
   const C = (h) => new THREE.Color(h);
-  const PAINT = C(0xffffff), BLACK = C(0x1a1b1d), GLASS = C(0x5d8fb8), LF = C(0xfff0b0), LR = C(0xe63b2e), CHR = C(0xc9d6e2);
+  const PAINT = C(0xffffff), BLACK = C(0x1a1b1d), GLASS = C(0x7fc4e8), LF = C(0xfff0b0), LR = C(0xe63b2e), CHR = C(0xc9d6e2);
   const DARKJ = new Set([0, 1, 2, 3, 17, 18, 19]);
   const faceColor = (u, x, y) => {
     const hw = S.halfW(u), t = S.top(u);

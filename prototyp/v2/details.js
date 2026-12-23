@@ -213,17 +213,17 @@ export function buildDetails(scene, MAP) {
   const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
   // --- krawężniki, linie na jezdni, zebry ---
-  const marks = new Batch(), WHITE = C(0xfff8e6), KERB = C(0xe8e0cc);
+  const marks = new Batch(), WHITE = C(0xffffff), KERB = C(0xf7ead0);
   for (const r of roads) {
     if (r.bridge) continue; // estakada ma własne linie (estakada.js)
     if (r.w >= 6) { // krawężnik: jasny pas wzdłuż krawędzi jezdni
-      for (const s of [-1, 1]) stripe(marks, offsetLine(r.P, s * (r.w / 2 + 0.15)), 0.3, 0.17, KERB); // pod asfaltem (0.2) - widać tylko przy krawędzi
+      for (const s of [-1, 1]) stripe(marks, offsetLine(r.P, s * (r.w / 2 + 0.15)), 0.3, 0.19, KERB); // pod asfaltem (0.2) - widać tylko przy krawędzi
     }
     const L = lineLength(r.P);
     if (L < 16) continue;
     const a = 7, b = L - 7; // linie kończą się przed skrzyżowaniami
-    const dashed = (P) => { for (let d = a; d < b; d += 8) { const seg = subLine(P, d, Math.min(d + 3, b)); if (seg.length > 1) stripe(marks, seg, 0.14, 0.225, WHITE); } };
-    const solid = (P) => { const seg = subLine(P, a, b); if (seg.length > 1) stripe(marks, seg, 0.14, 0.225, WHITE); };
+    const dashed = (P) => { for (let d = a; d < b; d += 8) { const seg = subLine(P, d, Math.min(d + 3, b)); if (seg.length > 1) stripe(marks, seg, 0.18, 0.225, WHITE); } };
+    const solid = (P) => { const seg = subLine(P, a, b); if (seg.length > 1) stripe(marks, seg, 0.18, 0.225, WHITE); };
     const n = r.ln || (r.w >= 9 ? 2 : 0);
     if (n < 1) continue;
     const laneW = r.w / n, at = (k) => -r.w / 2 + k * laneW; // dodatni offset = prawa strona jezdni
@@ -252,7 +252,7 @@ export function buildDetails(scene, MAP) {
 
   // --- płoty (ażurowe, z prętów), murki, żywopłoty + ogrodzenia placów zabaw ---
   const walls = new Batch();
-  const BAR = { wall: [1.8, 0xe8dcc0], hedge: [1.1, 0x2f9e4f], retaining_wall: [0.8, 0xc9bda6] };
+  const BAR = { wall: [1.8, 0xf0dcb0], hedge: [1.1, 0x2fae4f], retaining_wall: [0.8, 0xd8c8a8] };
   const fence = { pos: [], uv: [], nor: [] };
   const fenceSeg = (a, b, h) => { // pionowy pas z UV: u = metry wzdłuż, v = 0..1 wysokości
     const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, n = [-dz / l, 0, dx / l];
@@ -281,7 +281,7 @@ export function buildDetails(scene, MAP) {
       if (kind === 'hedge') { // grubszy żywopłot: druga ściana + wierzch
         const o = offsetLine([pa, pb], 0.6);
         walls.wall(o[0], o[1], 0, h, col);
-        walls.flatQuad(pa, pb, o[1], o[0], h, C(0x4fbf62));
+        walls.flatQuad(pa, pb, o[1], o[0], h, C(0x5ed95e));
       }
     }
   }
@@ -331,7 +331,7 @@ export function buildDetails(scene, MAP) {
   // --- latarnie (instancje) ---
   {
     const n = MAP.lamps.length;
-    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 7, 6), new THREE.MeshLambertMaterial({ color: 0x3d5a6b }), n);
+    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 7, 6), new THREE.MeshLambertMaterial({ color: 0x274156 }), n);
     const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 0.18, 0.9), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }), n);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     MAP.lamps.forEach((p, i) => {
@@ -496,6 +496,20 @@ export function buildDetails(scene, MAP) {
     return c;
   };
   const signFrame = new THREE.MeshLambertMaterial({ color: 0x17324f }); // granatowa ramka jak kontury UI prototypu
+
+  // --- partery: prawdziwe markizy, donice z kwiatami, ławki, słupki (jedna scalona geometria) ---
+  const propGeos = [];
+  const propAdd = (g, color) => {
+    const gg = g.index ? g.toNonIndexed() : g;
+    if (!gg.attributes.normal) gg.computeVertexNormals();
+    const c = C(color), col = new Float32Array(gg.attributes.position.count * 3);
+    for (let i = 0; i < gg.attributes.position.count; i++) col.set([c.r, c.g, c.b], i * 3);
+    gg.setAttribute('color', new THREE.BufferAttribute(col, 3)); propGeos.push(gg);
+  };
+  const AWN = [0xe85d3d, 0x1f9e8a, 0xf2a81d, 0x2c7fbf, 0xe86a92, 0x5da244];
+  const FLOWERS = [0xff5a7a, 0xffc83d, 0xff8a3d, 0xc77dff, 0xffffff];
+  let signIdx = 0;
+
   for (const s of MAP.signs) {
     const [x, z] = W([s.x, s.y]);
     // najbliższa ściana budynku; preferujemy ściany od strony ulicy
@@ -545,6 +559,64 @@ export function buildDetails(scene, MAP) {
       g.add(bl);
     }
     scene.add(g); registerFar(g, 230);
+    // markiza + donice + ławka + słupki przy witrynie (lokalny układ: x wzdłuż ściany, z na zewnątrz)
+    {
+      const si = signIdx++;
+      const rotY = Math.atan2(best.nx, best.nz);
+      const at = (lx, lz) => [px + ux * lx + best.nx * lz, pz + uz * lx + best.nz * lz];
+      const awnW = Math.min(sw + 1.2, 8), awnCol = AWN[si % AWN.length];
+      const segs = Math.max(4, Math.round(awnW / 0.62));
+      for (let k = 0; k < segs; k++) { // pasiasta, pochyła markiza wystająca ze ściany
+        const x0 = -awnW / 2 + (awnW * k) / segs, x1 = -awnW / 2 + (awnW * (k + 1)) / segs;
+        const A = at(x0, 0.12), B = at(x1, 0.12), D = at(x1, 1.35), E = at(x0, 1.35);
+        const gq = new THREE.BufferGeometry();
+        gq.setAttribute('position', new THREE.Float32BufferAttribute([
+          A[0], 3.18, A[1], B[0], 3.18, B[1], D[0], 2.62, D[1],
+          A[0], 3.18, A[1], D[0], 2.62, D[1], E[0], 2.62, E[1],
+          E[0], 2.62, E[1], D[0], 2.62, D[1], D[0], 2.38, D[1],
+          E[0], 2.62, E[1], D[0], 2.38, D[1], E[0], 2.38, E[1]], 3));
+        propAdd(gq, k % 2 ? 0xfff6e8 : awnCol);
+      }
+      const boxAt = (w, h, d, color, lx, y, lz) => {
+        const [wx, wz] = at(lx, lz);
+        const bg = new THREE.BoxGeometry(w, h, d); bg.rotateY(rotY); bg.translate(wx, y, wz); propAdd(bg, color);
+      };
+      for (const sd of [-1, 1]) { // donice z zielenią i kwiatami po bokach witryny
+        const lx = sd * (awnW / 2 - 0.35);
+        boxAt(0.95, 0.55, 0.55, 0xb85c38, lx, 0.28, 0.62);
+        for (let b = 0; b < 3; b++) {
+          const [wx, wz] = at(lx - 0.28 + b * 0.28, 0.62);
+          const blob = new THREE.IcosahedronGeometry(0.3, 0); blob.scale(1, 0.75, 1); blob.translate(wx, 0.72, wz);
+          propAdd(blob, b % 2 ? 0x3fbf4f : 0x2fae4f);
+          if (!window.__LITE) for (let f = 0; f < 3; f++) {
+            const fl = new THREE.IcosahedronGeometry(0.07, 0);
+            fl.translate(wx + Math.sin(si * 7 + b * 3 + f * 2.1) * 0.2, 0.88 + (f % 2) * 0.08, wz + Math.cos(si * 5 + f * 1.7) * 0.18);
+            propAdd(fl, FLOWERS[(si + b + f) % FLOWERS.length]);
+          }
+        }
+      }
+      if (si % 3 === 0) { // ławka przy witrynie
+        boxAt(1.9, 0.09, 0.5, 0xb07a45, 0, 0.48, 1.05);
+        boxAt(1.9, 0.42, 0.08, 0xb07a45, 0, 0.78, 0.82);
+        for (const sd of [-0.8, 0.8]) boxAt(0.09, 0.46, 0.44, 0x274156, sd, 0.23, 1.05);
+      }
+      if (!window.__LITE) for (let bx = -awnW / 2; bx <= awnW / 2; bx += 1.9) { // słupki chodnikowe (tylko poza jezdnią)
+        const [wx, wz] = at(bx, 2.35);
+        const rr = nearestRoad(wx, wz, 0, 14);
+        if (rr && rr.d < rr.w / 2 + 1.1) continue;
+        const post = new THREE.CylinderGeometry(0.09, 0.11, 0.85, 8); post.translate(wx, 0.43, wz); propAdd(post, 0x274156);
+        const band = new THREE.CylinderGeometry(0.1, 0.1, 0.16, 8); band.translate(wx, 0.68, wz); propAdd(band, 0xffffff);
+      }
+    }
+  }
+  if (propGeos.length) {
+    const pos = [], nor = [], col = [];
+    for (const g of propGeos) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); col.push(...g.attributes.color.array); }
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    pg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    pg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    scene.add(new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   }
 
   // aktualizacja co klatkę: szlabany

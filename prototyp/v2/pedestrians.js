@@ -31,6 +31,7 @@ export function buildPedestrians(scene, MAP, lite) {
     legR: new THREE.InstancedMesh(new THREE.BoxGeometry(0.15, 0.78, 0.17), mat.clone(), N),
     armL: new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.62, 0.13), mat.clone(), N),
     armR: new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.62, 0.13), mat.clone(), N),
+    cap: new THREE.InstancedMesh(new THREE.SphereGeometry(0.21, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat.clone(), N),
   };
   for (const m of Object.values(parts)) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
 
@@ -95,12 +96,14 @@ export function buildPedestrians(scene, MAP, lite) {
         setPart(parts.legR, i, x, z, heading, 0.13, 0.42 + bob * 0.5, -Math.sin(p.phase) * 0.22, -swing * 0.7);
         setPart(parts.armL, i, x, z, heading, -0.32, 1.08 + bob, -Math.sin(p.phase) * 0.16, -swing * 0.6);
         setPart(parts.armR, i, x, z, heading, 0.32, 1.08 + bob, Math.sin(p.phase) * 0.16, swing * 0.6);
+        setPart(parts.cap, i, x, z, heading, 0, 1.76 + bob, 0, 0);
         parts.body.setColorAt(i, col.setHex(p.shirt));
         parts.armL.setColorAt(i, col.setHex(p.shirt));
         parts.armR.setColorAt(i, col.setHex(p.shirt));
         parts.head.setColorAt(i, col.setHex(p.skin));
         parts.legL.setColorAt(i, col.setHex(p.pants));
         parts.legR.setColorAt(i, col.setHex(p.pants));
+        parts.cap.setColorAt(i, col.setHex(p.pants));
       });
       for (const m of Object.values(parts)) {
         m.instanceMatrix.needsUpdate = true;

@@ -5,7 +5,7 @@ import { addChunked } from './chunks.js';
 
 const W = (p) => [p[0], -p[1]];
 const R = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
-const CAR_COLORS = [0xf2f2f2, 0x1c1d20, 0xb9bec4, 0x6b7178, 0x23324f, 0x8a1f24, 0xe8e4d8, 0x2c5f8a, 0x4e5359, 0x3b4a3a];
+const CAR_COLORS = [0xf7f3e8, 0xe8413c, 0x2c7fbf, 0xffc83d, 0x2dbe6c, 0xff8a3d, 0x8e5bd6, 0x1abc9c, 0xff7eb6, 0x34495e, 0xe8e4d8, 0x4e5359];
 
 // najmniejszy prostokąt obejmujący wielokąt (sprawdzamy kierunki krawędzi)
 function minRect(P) {
