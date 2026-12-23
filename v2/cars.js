@@ -372,7 +372,7 @@ export function makeCar(def) {
   // dach w kontrastowym kolorze (Mini): biały, a przy białym lakierze czarny
   const roofC = m.roofColor ? new THREE.Color(def.color === 0xf2f2f2 ? 0x1c1d20 : m.roofColor) : paintC;
   const pillarCol = m.blackPillars ? blackC : paintC;
-  const lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); // bryłowate auto prototypu
+  const lit = new THREE.MeshLambertMaterial({ vertexColors: true }); // gładkie nadwozie jak w prototypie
   const black = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
 
   // dolna część nadwozia: 3 odcinki - tył i przód z teksturą (światła, grill, logo), środek z kolorami wierzchołków
@@ -445,7 +445,7 @@ export function makeCar(def) {
     const hwM = S.halfW(uM) - 0.06, yM = S.top(uM);
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.08), black);
     foot.position.set(s * (hwM + 0.05), yM + 0.04, uM); inner.add(foot);
-    const mirGeo = new THREE.SphereGeometry(1, 10, 6); mirGeo.scale(0.11, 0.07, 0.065);
+    const mirGeo = new THREE.SphereGeometry(1, 18, 12); mirGeo.scale(0.11, 0.07, 0.065);
     const mir = new THREE.Mesh(mirGeo, new THREE.MeshLambertMaterial({ color: m.roofColor ? roofC : def.color }));
     mir.position.set(s * (hwM + 0.15), yM + 0.08, uM - 0.02); inner.add(mir);
     // relingi: biegną po dachu (śledzą jego profil) na nóżkach na końcach
@@ -455,7 +455,7 @@ export function makeCar(def) {
       const xr = (u) => s * ((S.halfW(u) - 0.06) * m.tumble / 0.94 - 0.12);
       const yr = (u) => Math.max(S.roof(u), S.top(u)) - 0.005;
       const pts = []; for (let u = r0; u <= r1 + 1e-6; u += 0.1) pts.push(new THREE.Vector3(xr(u), yr(u) + 0.045, u));
-      inner.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.022, 5), railMat));
+      inner.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.022, 8), railMat));
       for (const u of [r0 + 0.03, r1 - 0.03]) {
         const ft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.1), railMat);
         ft.position.set(xr(u), yr(u) + 0.025, u); inner.add(ft);
@@ -464,9 +464,9 @@ export function makeCar(def) {
   }
 
   // koła
-  const WRm = m.wheelR, tyreGeo = new THREE.CylinderGeometry(WRm, WRm, 0.25, 20); tyreGeo.rotateZ(Math.PI / 2);
+  const WRm = m.wheelR, tyreGeo = new THREE.CylinderGeometry(WRm, WRm, 0.25, 32); tyreGeo.rotateZ(Math.PI / 2);
   const rimMat = new THREE.MeshLambertMaterial({ map: rimTexture(m.rim), transparent: true });
-  const rimGeo = new THREE.CircleGeometry(WRm * 0.74, 24);
+  const rimGeo = new THREE.CircleGeometry(WRm * 0.74, 36);
   const wheels = [];
   for (const [s, u] of [[-1, m.uf], [1, m.uf], [-1, m.ur], [1, m.ur]]) {
     const wg = new THREE.Group(); wg.position.set(s * (m.W / 2 - 0.14), WRm, u);
@@ -534,22 +534,25 @@ export function makeGenericCarGeometry(base, opt = {}) {
   };
   const WRm = m.wheelR;
   for (const [sx, u] of [[-1, m.uf], [1, m.uf], [-1, m.ur], [1, m.ur]]) {
-    const ty = new THREE.CylinderGeometry(WRm, WRm, 0.24, opt.low ? 8 : 14); ty.rotateZ(Math.PI / 2); add(ty, BLACK, sx * (m.W / 2 - 0.14), WRm, u);
-    const rim = new THREE.CylinderGeometry(WRm * 0.68, WRm * 0.68, 0.02, opt.low ? 8 : 14); rim.rotateZ(Math.PI / 2); add(rim, CHR, sx * (m.W / 2 - 0.01), WRm, u);
+    const ty = new THREE.CylinderGeometry(WRm, WRm, 0.24, opt.low ? 16 : 28); ty.rotateZ(Math.PI / 2); add(ty, BLACK, sx * (m.W / 2 - 0.14), WRm, u);
+    const rim = new THREE.CylinderGeometry(WRm * 0.68, WRm * 0.68, 0.02, opt.low ? 16 : 28); rim.rotateZ(Math.PI / 2); add(rim, CHR, sx * (m.W / 2 - 0.01), WRm, u);
   }
   const uM = rp[rp.length - 1][0] - 0.12;
   for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.2, 0.13, 0.11), PAINT, sx * (S.halfW(uM) + 0.08), S.top(uM) + 0.1, uM);
   // scalenie
-  const pos = [], nor = [], col = [];
+  const pos = [], nor = [], col = [], idx = [];
   for (const g0 of geos) {
-    const g = g0.index ? g0.toNonIndexed() : g0;
-    if (!g.attributes.normal) g.computeVertexNormals();
-    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); col.push(...g.attributes.color.array);
+    if (!g0.attributes.normal) g0.computeVertexNormals();
+    const base = pos.length / 3;
+    pos.push(...g0.attributes.position.array); nor.push(...g0.attributes.normal.array); col.push(...g0.attributes.color.array);
+    if (g0.index) for (const i of g0.index.array) idx.push(i + base);
+    else for (let i = 0; i < g0.attributes.position.count; i++) idx.push(i + base);
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setIndex(idx);
   out.translate(0, 0, -L / 2);
   return out;
 }

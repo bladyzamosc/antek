@@ -454,22 +454,26 @@ export class Missions {
     };
     // znacznik celu jak w prototypie: żółta strzałka nad autem w białym pierścieniu + czerwona pinezka celu
     this.beam = new THREE.Group();
-    const pinBall = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 16), new THREE.MeshBasicMaterial({ color: 0xe63b2e }));
+    // pinezka celu w tym samym systemie co znaczniki miejsc: medalion + ogonek + kontur
+    const pinBall = new THREE.Mesh(new THREE.SphereGeometry(2.2, 28, 22), new THREE.MeshBasicMaterial({ color: 0xe63b2e }));
     pinBall.position.y = 9;
-    const pinTip = new THREE.Mesh(new THREE.ConeGeometry(1.5, 4.5, 20), new THREE.MeshBasicMaterial({ color: 0xe63b2e }));
+    const pinOutline = new THREE.Mesh(new THREE.SphereGeometry(2.34, 28, 22),
+      new THREE.MeshBasicMaterial({ color: 0x16202e, side: THREE.BackSide }));
+    pinOutline.position.y = 9;
+    const pinTip = new THREE.Mesh(new THREE.ConeGeometry(1.5, 4.5, 28), new THREE.MeshBasicMaterial({ color: 0xe63b2e }));
     pinTip.rotation.x = Math.PI; pinTip.position.y = 4.6;
-    const pinDot = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const pinDot = new THREE.Mesh(new THREE.SphereGeometry(0.85, 22, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     pinDot.position.y = 9;
-    this.beam.add(pinBall, pinTip, pinDot);
+    this.beam.add(pinOutline, pinBall, pinTip, pinDot);
     this.beam.visible = false; scene.add(this.beam);
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.5, 40),
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.5, 64),
       new THREE.MeshBasicMaterial({ color: 0xffb400, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; scene.add(this.ring);
     const shape = new THREE.Shape([[0, 1.7], [1.05, 0.25], [0.42, 0.25], [0.42, -1.25], [-0.42, -1.25], [-0.42, 0.25], [-1.05, 0.25]].map(([x, y]) => new THREE.Vector2(x, y)));
-    const ag = new THREE.ExtrudeGeometry(shape, { depth: 0.45, bevelEnabled: false }); ag.rotateX(Math.PI / 2);
+    const ag = new THREE.ExtrudeGeometry(shape, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.14, bevelSegments: 3, curveSegments: 8 }) // zaokrąglona strzałka; ag.rotateX(Math.PI / 2);
     this.arrow = new THREE.Group();
     const arrowMesh = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xffc93c }));
-    const arrowRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.22, 10, 36), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const arrowRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.22, 16, 48), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     arrowRing.rotation.x = Math.PI / 2; arrowRing.position.y = -0.55;
     this.arrow.add(arrowMesh, arrowRing);
     this.arrow.visible = false; scene.add(this.arrow);

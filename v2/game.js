@@ -32,7 +32,6 @@ const step = (t) => { loadMsgEl.textContent = t; return new Promise((r) => reque
 await step('Wczytuję logo sklepów…');
 await loadLogos();
 
-const SOUND = false; // dźwięk wyłączony na razie
 
 const MAP = window.MAP;
 applyMapEdits(MAP); // ręczne zmiany z uwag do mapy (map-edits.js)
@@ -54,10 +53,11 @@ const CARS = LOKALNI ? [ // tryb publiczny: neutralne nazwy, bez rodzinnych okre
 
 // ---------- renderer / scena ----------
 const isTouch = matchMedia('(pointer: coarse)').matches;
-// tryb lekki (telefony, albo ?lite): niższa rozdzielczość, bez wygładzania krawędzi, krótszy zasięg widzenia
+// tryb lekki (telefony, albo ?lite): krótszy zasięg widzenia i mniej detali,
+// ale wygładzanie krawędzi ZOSTAJE (uwaga Emila: w prototypie wszystko jest gładkie)
 const LITE = (isTouch || new URLSearchParams(location.search).has('lite')) && !new URLSearchParams(location.search).has('full');
-const renderer = new THREE.WebGLRenderer({ antialias: !LITE, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1.75 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping; // płaskie, nasycone kolory jak w prototypie (bez filmowej korekcji)
 renderer.setSize(innerWidth, innerHeight);
@@ -69,9 +69,9 @@ scene.fog = new THREE.Fog(0xcdeffd, LITE ? 150 : 260, LITE ? 380 : 620); // lekk
 if (LITE) setViewScale(0.55);
 window.__LITE = LITE; // trees.js: bez cieni pod drzewami
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 3000);
-scene.add(new THREE.HemisphereLight(0xd8f2ff, 0xf2d8a8, 1.05)); // ciepłe niebo i odbicie od ziemi
-scene.add(new THREE.AmbientLight(0xfff0d6, 0.42)); // płaskie doświetlenie kreskówki (bez szarych ścian)
-const sun = new THREE.DirectionalLight(0xffe9b8, 1.25);
+scene.add(new THREE.HemisphereLight(0xdcefff, 0xcfc8b8, 0.95)); // niebo + odbicie od ziemi, neutralnie
+scene.add(new THREE.AmbientLight(0xfff6e8, 0.34)); // płaskie doświetlenie kreskówki
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.12);
 const fill = new THREE.DirectionalLight(0xbfe0ff, 0.16); fill.position.set(140, 90, -120); scene.add(fill);
 sun.position.set(-160, 200, 120);
 scene.add(sun);
@@ -193,10 +193,10 @@ const TEX = {
   }),
   // kostka betonowa 20×10 cm na mijankę, z jaśniejszymi/ciemniejszymi kostkami (kafelek 1,6 m)
   pavers: surfaceTex(512, (g, S) => {
-    g.fillStyle = '#c4bba8'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#a8a59c'; g.fillRect(0, 0, S, S); // fugi szarej kostki
     const bw = S / 8, bh = S / 16;
     for (let r = 0; r < 16; r++) for (let c = -1; c < 9; c++) {
-      const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * bh, v = 222 + Math.floor((rnd() - 0.5) * 26);
+      const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * bh, v = 202 + Math.floor((rnd() - 0.5) * 22);
       g.fillStyle = `rgb(${v},${v},${v - 4})`; g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
     }
     speckle(g, 6000, S, 1.4, ['rgba(0,0,0,0.08)', 'rgba(255,255,255,0.12)']);
@@ -215,21 +215,21 @@ const TEX = {
 const texMat = (map) => new THREE.MeshLambertMaterial({ vertexColors: true, map, side: THREE.DoubleSide });
 
 const groundTex = TEX.grass.clone(); groundTex.repeat.set(320, 320); groundTex.needsUpdate = true;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x86e65e, map: groundTex })); // soczysta zieleń prototypu
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x74a856, map: groundTex })); // trawnik jak na Odolanach
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
 // [kolor, wysokość, tekstura]; kolory stonowane (zdjęcia ulic), tekstura dodaje fakturę
-const AREA_STYLE = { // nasycone kolory prototypu + lekka faktura trawy/asfaltu
-  rail: [0xc9a87c, 0.03], dirt: [0xe3cfa0, 0.03], grass: [0x86e65e, 0.05, 'grass'], flower: [0xf7a8c4, 0.07, 'grass'],
-  wood: [0x58c256, 0.07, 'grass'], sand: [0xf7df9e, 0.07], playground: [0xffc83d, 0.09], pitch: [0x43d66b, 0.09, 'grass'],
-  water: [0x35b6e8, 0.09], parking: [0x7d8b99, 0.205, 'asphalt'],
+const AREA_STYLE = { // kolory jak w rzeczywistości + lekka faktura trawy/asfaltu
+  rail: [0xb3a58c, 0.03], dirt: [0xcbb894, 0.03], grass: [0x74a856, 0.05, 'grass'], flower: [0x9db873, 0.07, 'grass'],
+  wood: [0x5d9450, 0.07, 'grass'], sand: [0xd9c69a, 0.07], playground: [0xd8b25e, 0.09], pitch: [0x5da24f, 0.09, 'grass'],
+  water: [0x5b9db8, 0.09], parking: [0x555b61, 0.205, 'asphalt'],
 };
 {
   const plain = new Batch(), grassB = new Batch(), asphaltB = new Batch(), paversB = new Batch();
   const byTex = { grass: grassB, asphalt: asphaltB };
   for (const a of MAP.areas) {
-    const [hex, y, tex] = AREA_STYLE[a.k] || [0x86e65e, 0.05, 'grass'];
+    const [hex, y, tex] = AREA_STYLE[a.k] || [0x74a856, 0.05, 'grass'];
     const col = C(hex);
     const shape = new THREE.Shape(a.p.map((p) => new THREE.Vector2(p[0], p[1])));
     const g = new THREE.ShapeGeometry(shape);
@@ -238,18 +238,18 @@ const AREA_STYLE = { // nasycone kolory prototypu + lekka faktura trawy/asfaltu
     (byTex[tex] || plain).addGeometry(g, () => col);
   }
   // nawierzchnie: chodnik = szara kostka, droga rowerowa = czerwony asfalt (jak w Warszawie), alejki = żwir, schody = beton
-  const PATH = { f: [2.6, 0xf2ead8, 0.15, paversB], c: [2.2, 0xe04a38, 0.16, asphaltB], p: [2.0, 0xf0dcb0, 0.14, plain], s: [2.4, 0xe8e2d4, 0.15, paversB] }; // ciepłe chodniki, czerwona droga rowerowa
+  const PATH = { f: [2.6, 0xd8d5cc, 0.15, paversB], c: [2.2, 0xb84a3c, 0.16, asphaltB], p: [2.0, 0xd6c9a8, 0.14, plain], s: [2.4, 0xcac7be, 0.15, paversB] }; // szara kostka, warszawska czerwień rowerowa, żwir
   for (const p of MAP.paths) { const [w, hex, y, b] = PATH[p.k] || PATH.f; ribbon(b, p.p, w, y, C(hex)); }
-  for (const p of MAP.rails) ribbon(plain, p, 3, 0.17, C(0x9a8874));
+  for (const p of MAP.rails) ribbon(plain, p, 3, 0.17, C(0x8a7f6e));
   for (const r of MAP.roads) {
     if (r.bridge) continue;
     if (r.w >= 6) { // czerwone drogi rowerowe i jasne chodniki po obu stronach jezdni (znak rozpoznawczy prototypu)
       for (const sd of [-1, 1]) {
-        offsetRibbon(paversB, r.p, sd * (r.w / 2 + 2.9), 2.6, 0.17, C(0xf2ead8));
-        offsetRibbon(asphaltB, r.p, sd * (r.w / 2 + 0.85), 1.7, 0.185, C(0xe04a38));
+        offsetRibbon(paversB, r.p, sd * (r.w / 2 + 2.9), 2.6, 0.17, C(0xd8d5cc)); // chodnik z szarej kostki
+        offsetRibbon(asphaltB, r.p, sd * (r.w / 2 + 0.85), 1.7, 0.185, C(0xb84a3c)); // czerwona droga rowerowa
       }
     }
-    ribbon(asphaltB, r.p, r.w, 0.2, C(0x3d4652), 'all'); // ciemny asfalt prototypu
+    ribbon(asphaltB, r.p, r.w, 0.2, C(0x3f444a), 'all'); // ciemnoszary asfalt
   }
   scene.add(plain.mesh(flatMat));
   scene.add(grassB.mesh(texMat(TEX.grass), 8));
@@ -370,52 +370,74 @@ const POI_STYLE = {
   plac: ['🎠', '#f1c40f'], myjnia: ['🧽', '#00bcd4'], szkola: ['🏫', '#795548'], lekarz: ['🩺', '#e74c3c'],
   weterynarz: ['🐶', '#8d6e63'], poczta: ['📮', '#ff5722'], kawiarnia: ['☕', '#6d4c41'], dom: ['🏠', '#ff9800'],
 };
-const texCache = {};
-function iconTexture(cat) {
-  if (texCache[cat]) return texCache[cat];
-  const [emoji, color] = POI_STYLE[cat];
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const g = cv.getContext('2d');
-  g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
-  g.lineWidth = 9; g.strokeStyle = color; g.stroke();
-  g.font = '64px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 70);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  return (texCache[cat] = t);
-}
-// znacznik Lokalni+: prawdziwa ikona ze strony (medalion z domkami, słońcem i metką %)
-// na kremowym kole z koralowym pierścieniem; mała ikona kategorii w rogu
-const lokalniTexCache = {}, lokalniCanvases = [];
-let lokalniImg = null;
-function drawLokalniIcon(g, cat) {
-  g.clearRect(0, 0, 192, 192);
-  g.beginPath(); g.arc(96, 96, 88, 0, Math.PI * 2); g.fillStyle = '#faf6f0'; g.fill();
-  g.lineWidth = 10; g.strokeStyle = '#f06d51'; g.stroke();
-  if (lokalniImg && lokalniImg.complete && lokalniImg.naturalWidth) {
-    g.drawImage(lokalniImg, 26, 18, 140, 140); // ikona Lokalni+ (brand-mark ze strony)
-  } else { // fallback do czasu wczytania obrazka: koralowy plus
-    g.fillStyle = '#f06d51'; g.fillRect(84, 44, 24, 84); g.fillRect(54, 74, 84, 24);
+// ---------- JEDEN system znaczników (jak w prototypie) ----------
+// Ta sama forma wszędzie: okrągły medalion z ogonkiem-pinezką, biały środek, ten sam
+// granatowy kontur i miękki cień; w środku ikona Lokalni+ albo emoji kategorii,
+// mała odznaka kategorii w rogu. Ten sam styl na minimapie i w HUD.
+const PIN_INK = '#16202e';
+function drawPin(g, { ring, emoji, img, badge, done }) {
+  const W2 = 256, cx = 128, cy = 116, R = 92;
+  g.clearRect(0, 0, W2, 320);
+  g.save();
+  g.shadowColor = 'rgba(18,28,40,0.35)'; g.shadowBlur = 14; g.shadowOffsetY = 7;
+  g.beginPath(); // ogonek pinezki + medalion jedną ścieżką
+  g.moveTo(cx - 34, cy + R - 26);
+  g.quadraticCurveTo(cx - 8, cy + R + 52, cx, 306);
+  g.quadraticCurveTo(cx + 8, cy + R + 52, cx + 34, cy + R - 26);
+  g.arc(cx, cy, R, Math.PI * 0.32, Math.PI * 0.68, true);
+  g.closePath();
+  g.fillStyle = done ? '#e8eae6' : '#fffdf7'; g.fill();
+  g.restore();
+  g.lineWidth = 9; g.strokeStyle = done ? '#8a929c' : PIN_INK; g.stroke();
+  g.beginPath(); g.arc(cx, cy, R - 13, 0, Math.PI * 2);
+  g.lineWidth = 7; g.strokeStyle = done ? '#b6bcc2' : ring; g.stroke();
+  if (img && img.complete && img.naturalWidth) {
+    g.save();
+    g.beginPath(); g.arc(cx, cy, R - 20, 0, Math.PI * 2); g.clip();
+    if (done) g.globalAlpha = 0.45;
+    g.drawImage(img, cx - (R - 20), cy - (R - 20), (R - 20) * 2, (R - 20) * 2);
+    g.restore();
+  } else if (emoji) {
+    g.font = '92px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (done) g.globalAlpha = 0.5;
+    g.fillText(emoji, cx, cy + 6);
+    g.globalAlpha = 1;
   }
-  g.beginPath(); g.arc(148, 148, 30, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
-  g.lineWidth = 5; g.strokeStyle = '#131720'; g.stroke();
-  g.font = '34px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText((POI_STYLE[cat] || ['📍'])[0], 148, 152);
+  if (badge) { // odznaka kategorii / zaliczenia - ten sam kontur i cień
+    const bx = cx + R - 26, by = cy + R - 30;
+    g.save(); g.shadowColor = 'rgba(18,28,40,0.3)'; g.shadowBlur = 6; g.shadowOffsetY = 3;
+    g.beginPath(); g.arc(bx, by, 34, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.restore();
+    g.lineWidth = 6; g.strokeStyle = done ? '#8a929c' : PIN_INK; g.stroke();
+    g.font = '38px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(badge, bx, by + 3);
+  }
 }
-function lokalniTexture(cat) {
-  if (lokalniTexCache[cat]) return lokalniTexCache[cat];
+const pinCanvases = [];
+let lokalniImg = null;
+function ensureLokalniImg() {
   if (!lokalniImg && window.LOKALNI_ICON) {
     lokalniImg = new Image();
-    lokalniImg.onload = () => { for (const c of lokalniCanvases) { drawLokalniIcon(c.g, c.cat); c.tex.needsUpdate = true; } };
+    lokalniImg.onload = () => { for (const c of pinCanvases) { if (c.opts.useImg) c.opts.img = lokalniImg; drawPin(c.g, c.opts); c.tex.needsUpdate = true; } };
     lokalniImg.src = window.LOKALNI_ICON;
   }
-  const cv = document.createElement('canvas'); cv.width = cv.height = 192;
-  const g = cv.getContext('2d');
-  drawLokalniIcon(g, cat);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  lokalniCanvases.push({ g, cat, tex: t });
-  return (lokalniTexCache[cat] = t);
 }
+const pinCache = {};
+function pinTexture(key, opts) {
+  if (pinCache[key]) return pinCache[key];
+  ensureLokalniImg();
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 320;
+  const g = cv.getContext('2d');
+  const full = { ...opts, img: opts.useImg ? lokalniImg : null };
+  drawPin(g, full);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  pinCanvases.push({ g, opts: full, tex: t });
+  return (pinCache[key] = t);
+}
+// znacznik miejsca: Antek = emoji kategorii, Lokalni+ = ikona ze strony + odznaka kategorii
+const poiTexture = (cat, done = false) => LOKALNI
+  ? pinTexture(`lok-${cat}-${done}`, { ring: '#f06d51', useImg: true, badge: done ? '✅' : (POI_STYLE[cat] || ['📍'])[0], done })
+  : pinTexture(`ant-${cat}-${done}`, { ring: (POI_STYLE[cat] || ['📍', '#e63b2e'])[1], emoji: (POI_STYLE[cat] || ['📍'])[0], badge: done ? '✅' : null, done });
 // punkty OSM sklepów/przedszkoli leżą często wewnątrz budynków - przenosimy gwiazdkę na najbliższe miejsce,
 // gdzie da się wjechać: jezdnia (przy krawędzi od strony miejsca) albo parking, maks. 60 m; inaczej pomijamy
 const DRIVE_SEGS = [];
@@ -476,13 +498,15 @@ for (const c of poiCands) {
   if (pois.some((q) => Math.hypot(q.x - c.ox, q.z - c.oz) < MIN_GAP)) continue;
   const spot = drivableSpot(c.ox, c.oz);
   if (!spot || pois.some((q) => Math.hypot(q.x - spot.x, q.z - spot.z) < MIN_GAP)) continue; // brak miejsca do podjechania - pomijamy
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: LOKALNI ? lokalniTexture(c.p.c) : iconTexture(c.p.c), depthTest: true }));
-  sp.position.set(spot.x, 6.4, spot.z); sp.scale.set(LOKALNI ? 5.2 : 6, LOKALNI ? 5.2 : 6, 1);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: poiTexture(c.p.c), depthTest: true, transparent: true }));
+  sp.center.set(0.5, 0.04); // czubek pinezki w punkcie miejsca
+  sp.position.set(spot.x, 0.4, spot.z); sp.scale.set(4.4, 5.5, 1);
   scene.add(sp);
   pois.push({ ...c.p, x: spot.x, z: spot.z, sprite: sp, done: false });
 }
-const homeSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('dom') }));
-homeSprite.position.set(homeCenter.x, homeCenter.y + 6, homeCenter.z); homeSprite.scale.set(10, 10, 1);
+const homeSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: poiTexture('dom'), depthTest: true, transparent: true }));
+homeSprite.center.set(0.5, 0.04);
+homeSprite.position.set(homeCenter.x, 0.4, homeCenter.z); homeSprite.scale.set(5.2, 6.5, 1);
 if (!LOKALNI) scene.add(homeSprite); // tryb publiczny: bez znacznika domu
 
 // ---------- kolizje auta (v2): węższy hitbox, dwa koła o promieniu 0,95 m ----------
@@ -531,30 +555,80 @@ const start = findStart(LOKALNI ? LOKALNI_ANCHOR : homeCenter);
 const orbitCenter = LOKALNI ? { x: start.x, y: 0, z: start.z } : homeCenter; // kamera menu
 const pedestrians = buildPedestrians(scene, MAP, LITE);
 
-// ---------- dźwięk ----------
-let audio = null, engineOsc = null, engineGain = null;
-function initAudio() {
-  if (audio || !SOUND) return;
-  audio = new (window.AudioContext || window.webkitAudioContext)();
-  engineOsc = audio.createOscillator(); engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 40;
-  const f = audio.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400;
-  engineGain = audio.createGain(); engineGain.gain.value = 0;
-  engineOsc.connect(f).connect(engineGain).connect(audio.destination); engineOsc.start();
+// ---------- dźwięk (z pierwszej wersji / prototypu Agenta + oryginału Emila) ----------
+// Silnik, klakson, sukces i pieczątka: prototyp (triangle 55 Hz + lowpass, beep-y).
+// Lektor misji: oryginał Emila (missions.js speak). Zderzenie: oryginał (niski ton).
+let audio = null, masterGain = null, engineOsc = null, engineOsc2 = null, engineGain = null, engineFilter = null;
+let muted = false;
+try { muted = localStorage.getItem('dzwiek') === '0'; } catch (e) { /* brak localStorage */ }
+function initAudio() { // odblokowanie pierwszym gestem (iOS): wywołuj z kliknięcia/dotknięcia/klawisza
+  if (audio) { if (audio.state === 'suspended') audio.resume().catch(() => {}); return; }
+  try {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audio.createGain();
+    masterGain.gain.value = muted ? 0 : 0.9;
+    masterGain.connect(audio.destination);
+    // silnik jak w prototypie: trójkąt + cichy piłokształtny harmoniczny, filtr dolnoprzepustowy
+    engineOsc = audio.createOscillator(); engineOsc.type = 'triangle'; engineOsc.frequency.value = 52;
+    engineOsc2 = audio.createOscillator(); engineOsc2.type = 'sawtooth'; engineOsc2.frequency.value = 104;
+    const g2 = audio.createGain(); g2.gain.value = 0.25;
+    engineFilter = audio.createBiquadFilter(); engineFilter.type = 'lowpass'; engineFilter.frequency.value = 420; engineFilter.Q.value = 0.6;
+    engineGain = audio.createGain(); engineGain.gain.value = 0; // start bez trzasku: gain rośnie płynnie w updateEngine
+    engineOsc.connect(engineFilter); engineOsc2.connect(g2); g2.connect(engineFilter);
+    engineFilter.connect(engineGain); engineGain.connect(masterGain);
+    engineOsc.start(); engineOsc2.start();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  } catch (e) { audio = null; }
 }
-function tone(freqs, dur, type = 'sine', vol = 0.25) {
-  if (!audio) return;
-  const t0 = audio.currentTime;
-  freqs.forEach((fr, i) => {
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.type = type; o.frequency.value = fr;
-    g.gain.setValueAtTime(vol, t0 + i * dur); g.gain.exponentialRampToValueAtTime(0.001, t0 + (i + 1) * dur);
-    o.connect(g).connect(audio.destination); o.start(t0 + i * dur); o.stop(t0 + (i + 1) * dur + 0.05);
-  });
+addEventListener('pointerdown', initAudio, { passive: true });
+addEventListener('keydown', initAudio);
+function beep(freq, dur, type = 'sine', vol = 0.16, delay = 0) {
+  if (!audio || muted) return;
+  const t = audio.currentTime + delay;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012); // miękki atak, bez trzasku
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + dur + 0.03);
 }
-const ding = () => tone([880, 1175, 1568], 0.13, 'triangle', 0.3);
+const sndClick = () => beep(700, 0.07, 'triangle', 0.1);                       // prototyp
+const sndStart = () => [523, 659, 784].forEach((f, i) => beep(f, 0.22, 'triangle', 0.14, i * 0.09));
+const sndSuccess = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.28, 'triangle', 0.17, i * 0.11)); // prototyp: misja/gwiazdka
+const sndStamp = () => { beep(140, 0.16, 'sine', 0.3); beep(880, 0.22, 'triangle', 0.15, 0.1); beep(1175, 0.3, 'triangle', 0.15, 0.2); }; // prototyp: stempel
+const sndBadge = () => [659, 784, 1047, 1319, 1568].forEach((f, i) => beep(f, 0.34, 'triangle', 0.17, i * 0.12));
+const sndPhone = () => { beep(1047, 0.14, 'sine', 0.11); beep(1319, 0.14, 'sine', 0.11, 0.18); beep(1047, 0.14, 'sine', 0.11, 0.36); }; // prototyp
+const ding = sndSuccess;
 let hornT = 0, hornHook = null;
-const horn = () => { if (hornT > 0) return; hornT = 0.5; hornHook?.(); tone([392], 0.45, 'square', 0.12); tone([494], 0.45, 'square', 0.08); };
-const bump = () => tone([90], 0.15, 'sine', 0.4);
+const horn = () => { if (hornT > 0) return; hornT = 0.5; initAudio(); hornHook?.();
+  beep(392, 0.34, 'square', 0.09); beep(494, 0.34, 'square', 0.09); };          // prototyp + oryginał (te same tony)
+const bump = (hard = true) => { beep(hard ? 82 : 110, 0.18, 'sine', hard ? 0.32 : 0.16);
+  if (hard) beep(55, 0.24, 'triangle', 0.22, 0.02); };                          // oryginał: niski ton zderzenia
+let lastGas = 0;
+function updateEngine(speed, gas, on) {
+  if (!audio || !engineOsc) return;
+  const t = audio.currentTime, v = Math.abs(speed);
+  const freq = 52 + v * 6.5 + (gas > 0 ? 14 : 0);                               // prototyp: 52 + |v|*6,5 + gaz
+  engineOsc.frequency.setTargetAtTime(freq, t, 0.08);
+  engineOsc2.frequency.setTargetAtTime(freq * 2.02, t, 0.08);
+  engineFilter.frequency.setTargetAtTime(380 + v * 55 + (gas > 0 ? 160 : 0), t, 0.1);
+  const target = muted || !on ? 0 : 0.016 + v * 0.0016 + (gas > 0 ? 0.006 : 0); // prototyp, umiarkowana głośność
+  engineGain.gain.setTargetAtTime(target, t, 0.12);                             // płynnie, bez trzasków
+}
+function setMuted(m) {
+  muted = m;
+  try { localStorage.setItem('dzwiek', m ? '0' : '1'); } catch (e) { /* brak localStorage */ }
+  if (masterGain) masterGain.gain.setTargetAtTime(m ? 0 : 0.9, audio.currentTime, 0.03);
+  const b = document.getElementById('soundBtn');
+  if (b) b.innerHTML = m ? '🔇<span>Cisza</span>' : '🔊<span>Dźwięk</span>';
+}
+{
+  const b = document.getElementById('soundBtn');
+  if (b) {
+    if (muted) b.innerHTML = '🔇<span>Cisza</span>';
+    b.addEventListener('click', () => { initAudio(); setMuted(!muted); if (!muted) sndClick(); });
+  }
+}
 
 // ---------- sterowanie ----------
 const keys = {};
@@ -647,17 +721,17 @@ CARS.forEach((c, i) => {
   const b = document.createElement('div');
   b.className = 'car-btn sticker press'; b.tabIndex = 0;
   b.innerHTML = `<div class="thumb"></div><b>${c.title}</b><small>${c.name}</small>`;
-  b.addEventListener('click', () => selectCar(i));
+  b.addEventListener('click', () => { initAudio(); sndClick(); selectCar(i); });
   carsEl.appendChild(b);
 });
 COLORS.forEach((c, i) => {
   const d = document.createElement('div');
   d.className = 'swatch'; d.title = c.name; d.tabIndex = 0;
   d.style.background = '#' + c.hex.toString(16).padStart(6, '0');
-  d.addEventListener('click', () => { colorSel = i; applyColor(); hop(d); });
+  d.addEventListener('click', () => { initAudio(); sndClick(); colorSel = i; applyColor(); hop(d); });
   swatchesEl.appendChild(d);
 });
-document.getElementById('goBtn').addEventListener('click', () => startGame());
+document.getElementById('goBtn').addEventListener('click', () => { initAudio(); sndStart(); startGame(); });
 function selectCar(i) {
   menuSel = i;
   const cur = COLORS.findIndex((c) => c.hex === CARS[i].color);
@@ -680,7 +754,7 @@ dealIn([...carsEl.children]);
 const state = { x: 0, z: 0, heading: 0, speed: 0, steer: 0, onBridge: false, elev: 0, pitch: 0 }; // onBridge/elev/pitch: estakada (estakada.js)
 function startGame() {
   const i = menuSel;
-  initAudio(); audio?.resume();
+  initAudio();
   if (isTouch && document.documentElement.requestFullscreen) {
     document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   }
@@ -722,22 +796,32 @@ function showBanner(txt) { bannerEl.textContent = txt; bannerEl.classList.add('s
 const mm = document.getElementById('minimap'), mg = mm.getContext('2d');
 const MM_SCALE = 0.2; // px na metr przy powiększeniu minimapy
 function drawMinimap() {
-  const g = mg; g.fillStyle = '#eaf6e9'; g.fillRect(0, 0, 360, 260);
+  const g = mg; g.fillStyle = '#e9efe3'; g.fillRect(0, 0, 360, 260);
   g.save(); g.translate(180, 130); g.rotate(state.heading + Math.PI); g.scale(MM_SCALE * 2.2, MM_SCALE * 2.2); g.translate(-state.x, -state.z);
   g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#ffffff';
   for (const r of MAP.roads) {
     g.lineWidth = r.w; g.beginPath();
     r.p.forEach((p, i) => { const [x, z] = W(p); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.stroke();
   }
-  g.fillStyle = '#d9d4c7';
+  g.fillStyle = '#cfd0cb'; // budynki na minimapie: jasna szarość jak elewacje
   for (const b of MAP.buildings) { g.beginPath(); b.p.forEach((p, i) => { const [x, z] = W(p); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill(); }
+  // znaczniki minimapy: ta sama pinezka-medalion co w świecie (biały środek, kontur, ogonek)
+  const mmPin = (x, z, ring, img, emoji, done) => {
+    g.save(); if (done) g.globalAlpha = 0.45;
+    g.beginPath(); g.moveTo(x - 7, z + 8); g.lineTo(x, z + 24); g.lineTo(x + 7, z + 8); g.closePath();
+    g.fillStyle = '#fffdf7'; g.fill(); g.lineWidth = 3; g.strokeStyle = PIN_INK; g.stroke();
+    g.beginPath(); g.arc(x, z, 15, 0, 7); g.fillStyle = '#fffdf7'; g.fill(); g.stroke();
+    g.beginPath(); g.arc(x, z, 11.5, 0, 7); g.lineWidth = 3.5; g.strokeStyle = ring; g.stroke();
+    if (img && img.complete && img.naturalWidth) {
+      g.save(); g.beginPath(); g.arc(x, z, 10.5, 0, 7); g.clip(); g.drawImage(img, x - 10.5, z - 10.5, 21, 21); g.restore();
+    } else if (emoji) { g.font = '15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, x, z + 1); }
+    g.restore();
+  };
   for (const p of pois) {
-    if (LOKALNI && lokalniImg && lokalniImg.complete && lokalniImg.naturalWidth) {
-      g.save(); if (p.done) g.globalAlpha = 0.35;
-      g.drawImage(lokalniImg, p.x - 17, p.z - 17, 34, 34); g.restore(); // ikona Lokalni+ na minimapie
-    } else { g.fillStyle = p.done ? '#bbb' : LOKALNI ? '#f06d51' : POI_STYLE[p.c][1]; g.beginPath(); g.arc(p.x, p.z, 7, 0, 7); g.fill(); }
+    if (LOKALNI) mmPin(p.x, p.z, '#f06d51', lokalniImg, null, p.done);
+    else mmPin(p.x, p.z, POI_STYLE[p.c][1], null, POI_STYLE[p.c][0], p.done);
   }
-  if (!LOKALNI) { g.fillStyle = '#ff9800'; g.fillRect(homeCenter.x - 9, homeCenter.z - 9, 18, 18); }
+  if (!LOKALNI) mmPin(homeCenter.x, homeCenter.z, '#ff9800', null, '🏠', false);
   // nazwy ulic na minimapie (najbliższe, wzdłuż przebiegu ulicy)
   {
     const labels = [];
@@ -758,7 +842,7 @@ function drawMinimap() {
       g.fillStyle = '#17324f'; g.fillText(lb.name, 0, 0); g.restore();
     }
   }
-  if (missions.target) { g.fillStyle = '#ffb400'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(missions.target.x, missions.target.z, 16, 0, 7); g.fill(); g.stroke(); }
+  if (missions.target) mmPin(missions.target.x, missions.target.z, '#e63b2e', null, '⭐', false); // cel misji: ta sama pinezka
   g.restore();
   g.fillStyle = '#e53935'; g.beginPath(); g.moveTo(180, 116); g.lineTo(190, 142); g.lineTo(170, 142); g.fill();
 }
@@ -774,26 +858,46 @@ const extras = LOKALNI
 const fuel = LOKALNI ? { setCar() {}, update() {} } : new Fuel({ state, missions, extras, MAP, showBanner, addStars, speak });
 if (!LOKALNI) { extras.fuel = fuel; hornHook = () => extras.onHorn(); }
 
-// ---------- Lokalni+: pieczątki i odznaka „Odkrywca okolicy” ----------
-let stamps = 0, badgeShown = false;
-const STAMP_KEY = 'lokalniPieczatkiV1';
+// ---------- Lokalni+: karty lokali, pieczątki i odznaka „Odkrywca okolicy” ----------
+// Jak w aplikacji: każdy lokal ma własną kartę pieczątek (10 pól), ofertę % z kodem QR
+// potwierdzanym PIN-em, a odznaka jest za 5 różnych lokali. Komunikaty ze strony lokalniplus.pl.
+let stamps = 0, badgeShown = false, pendingBadge = false;
+const STAMP_KEY = 'lokalniPieczatkiV1';       // stary zapis: lista odwiedzonych lokali
+const CARD_KEY = 'lokalniKartyV2';            // nowy zapis: { cards: {id: liczba pieczątek}, visited: [id] }
+const venueCards = {};                        // id lokalu -> pieczątki na jego karcie (0-10)
 function stampId(p) { return `${p.n}|${Math.round(p.x)},${Math.round(p.z)}`; }
 function renderStamps() {
   starsEl.textContent = stamps;
   const dots = document.getElementById('stampDots');
   if (dots) dots.innerHTML = [0, 1, 2, 3, 4].map((i) => `<i class="${i < Math.min(stamps, 5) ? 'on' : ''}">${i < Math.min(stamps, 5) ? `<img src="${window.LOKALNI_ICON}" alt="">` : ''}</i>`).join('') + '<b class="pct">%</b>';
 }
+function saveCards() {
+  try {
+    localStorage.setItem(CARD_KEY, JSON.stringify({ cards: venueCards, visited: pois.filter((p) => p.done).map(stampId) }));
+  } catch (e) { /* localStorage niedostępny - postęp liczy się tylko w tej sesji */ }
+}
 if (LOKALNI) {
   document.querySelector('#starBox .ico').innerHTML = `<img src="${window.LOKALNI_ICON}" alt="Lokalni+">`;
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem(STAMP_KEY) || '[]'); } catch (e) { saved = []; }
-  for (const p of pois) if (saved.includes(stampId(p))) { p.done = true; p.sprite.material = p.sprite.material.clone(); p.sprite.material.opacity = 0.35; p.sprite.material.transparent = true; }
+  let visited = [];
+  try {
+    const v2 = JSON.parse(localStorage.getItem(CARD_KEY) || 'null');
+    if (v2) { Object.assign(venueCards, v2.cards || {}); visited = v2.visited || []; }
+    else visited = JSON.parse(localStorage.getItem(STAMP_KEY) || '[]'); // migracja ze starego zapisu
+  } catch (e) { visited = []; }
+  for (const p of pois) if (visited.includes(stampId(p))) {
+    p.done = true;
+    p.sprite.material.map = poiTexture(p.c, true);
+    if (!venueCards[stampId(p)]) venueCards[stampId(p)] = 1;
+  }
   stamps = pois.filter((p) => p.done).length;
   badgeShown = stamps >= 5;
-  // parametr testowy: ?pieczatki=4 ustawia postęp na N pieczątek (bez zapisu), do testu odznaki
+  // parametr testowy: ?pieczatki=4 ustawia postęp na N lokali (bez zapisu), do testu odznaki
   const seed = parseInt(QS.get('pieczatki') || '', 10);
   if (!Number.isNaN(seed) && seed > stamps) {
-    for (const p of pois) { if (stamps >= seed) break; if (!p.done) { p.done = true; stamps++; p.sprite.material = p.sprite.material.clone(); p.sprite.material.opacity = 0.35; p.sprite.material.transparent = true; } }
+    for (const p of [...pois].reverse()) { // od końca listy, żeby najbliższy lokal został do zdobycia w teście
+      if (stamps >= seed) break;
+      if (!p.done) { p.done = true; stamps++; venueCards[stampId(p)] = 1; p.sprite.material.map = poiTexture(p.c, true); }
+    }
     badgeShown = stamps >= 5;
   }
   renderStamps();
@@ -812,42 +916,117 @@ if (LOKALNI) {
       <div class="mbtn sticker press" id="badgeClose" tabindex="0">Jadę dalej 🚗</div>
     </div></div>`;
   document.body.appendChild(panel);
-  panel.querySelector('#badgeClose').onclick = () => { panel.style.display = 'none'; };
+  panel.querySelector('#badgeClose').onclick = () => { sndClick(); panel.style.display = 'none'; };
 }
-// informacje o Lokalni+ pokazywane rotacyjnie po zebraniu pieczątki (ogólnie, bez obietnic konkretnych lokali)
+// nagrody i oferty kategorii: ogólnie, bez obiecywania konkretnej nagrody w konkretnym lokalu z OSM
+const VENUE_CAT = {
+  piekarnia: ['Piekarnia', 'Chleb gratis', 10], kawiarnia: ['Kawiarnia', 'Kawa gratis', 10],
+  lody: ['Lodziarnia', 'Gałka lodów gratis', 15], sklep: ['Sklep osiedlowy', 'Produkt gratis', 10],
+  apteka: ['Apteka', 'Witaminy gratis', 10], silownia: ['Siłownia', 'Wejście gratis', 15],
+  przedszkole: ['Przedszkole', 'Dzień próbny gratis', 10], szkola: ['Szkoła', 'Zajęcia gratis', 10],
+  lekarz: ['Przychodnia', 'Konsultacja gratis', 10], weterynarz: ['Weterynarz', 'Przegląd pupila gratis', 10],
+  poczta: ['Poczta', 'Wysyłka gratis', 10], stacja: ['Stacja', 'Mycie auta gratis', 10],
+  ladowarka: ['Ładowarka', 'Ładowanie gratis', 15], myjnia: ['Myjnia', 'Mycie gratis', 15],
+  plac: ['Plac zabaw', 'Atrakcja gratis', 10], dom: ['Dom', 'Nagroda gratis', 10],
+};
 const LOKALNI_INFO = [
-  'W Lokalni+ znajdziesz rabaty i oferty % w lokalach z okolicy — kod QR pokazujesz przy kasie, lokal potwierdza PIN-em.',
-  'Pieczątki są cyfrowe, bez papierowych kart. Każdy lokal ma w aplikacji osobną kartę.',
+  'Pieczątki są cyfrowe, bez papierowych kart — każdy lokal ma w aplikacji osobną kartę.',
   'Gdy zapełnisz kartę pieczątek, nagrodę odbierzesz w tym samym lokalu.',
   'Wspierasz lokalny biznes: skupiamy lokale z okolicy, bez wielkich sieci.',
   'Lokalnie znaczy też: razem — obok lokali akcje sąsiedzkie, zbiórki i wydarzenia z okolicy.',
   'Startujemy na Odolanach, w okolicy ul. Jana Kazimierza. Kolejne okolice wkrótce.',
   'Dla mieszkańców wszystko jest darmowe, a oferty przeglądasz bez zakładania konta.',
 ];
-let stampToastT = 0;
-function showStampToast(p) {
-  const el = document.getElementById('stampToast'); if (!el) return;
-  document.getElementById('stampToastTitle').textContent = `Pieczątka: ${p.n} (${Math.min(stamps, 5)}/5)`;
-  document.getElementById('stampToastText').textContent = LOKALNI_INFO[(stamps - 1) % LOKALNI_INFO.length];
+let venueCardT = 0, qrT = 0, infoIdx = 0;
+function drawQr(p) { // dekoracyjny kod QR (jak w aplikacji: pokazujesz przy kasie, lokal potwierdza PIN-em)
+  const cv = document.getElementById('vcQrCanvas'); if (!cv) return;
+  const g = cv.getContext('2d'), N = 25, cell = cv.width / N;
+  let seed = 0; for (const ch of stampId(p)) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#131720';
+  const finder = (x, y) => { g.fillRect(x * cell, y * cell, 7 * cell, 7 * cell); g.fillStyle = '#fff';
+    g.fillRect((x + 1) * cell, (y + 1) * cell, 5 * cell, 5 * cell); g.fillStyle = '#131720';
+    g.fillRect((x + 2) * cell, (y + 2) * cell, 3 * cell, 3 * cell); };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if ((x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9)) continue;
+    if (Math.abs(x - 12) < 3 && Math.abs(y - 12) < 3) continue; // miejsce na ikonę Lokalni+
+    if (rnd() < 0.46) g.fillRect(x * cell, y * cell, cell, cell);
+  }
+  finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
+}
+function closeVenueCard() {
+  const el = document.getElementById('venueCard');
+  if (el) el.classList.remove('show');
+  clearTimeout(venueCardT); clearInterval(qrT);
+  if (pendingBadge) {
+    pendingBadge = false;
+    const panel = document.getElementById('badgePanel');
+    if (panel) setTimeout(() => { panel.style.display = 'flex'; sndBadge(); }, 350);
+  }
+}
+function openVenueCard(p, stampedNow) {
+  const el = document.getElementById('venueCard'); if (!el) return;
+  const [catName, reward, pct] = VENUE_CAT[p.c] || ['Lokal z okolicy', 'Nagroda gratis', 10];
+  const count = Math.min(venueCards[stampId(p)] || 0, 10);
+  document.getElementById('vcIco').src = window.LOKALNI_ICON;
+  document.getElementById('vcQrIco').src = window.LOKALNI_ICON;
+  document.getElementById('vcName').textContent = p.n;
+  document.getElementById('vcCat').textContent = `${catName} • Odolany`;
+  document.getElementById('vcPct').textContent = `-${pct}%`;
+  document.getElementById('vcOfferTitle').textContent = `-${pct}% z kodem QR`;
+  document.getElementById('vcOfferSub').textContent = 'Pokaż kod przy kasie, lokal potwierdzi PIN-em.';
+  document.getElementById('vcChip').textContent = count >= 10 ? 'NAGRODA!' : 'ZBIERASZ';
+  document.getElementById('vcReward').textContent = count >= 10
+    ? `🎁 Karta pełna! Nagroda: ${reward} — odbierasz ją w tym lokalu.`
+    : `🎁 Nagroda za pełną kartę: ${reward}`;
+  document.getElementById('vcGrid').innerHTML = Array.from({ length: 10 }, (_, i) =>
+    i < count
+      ? `<div class="vc-cell on${stampedNow && i === count - 1 ? ' stamp-in' : ''}"><img src="${window.LOKALNI_ICON}" alt="pieczątka"></div>`
+      : `<div class="vc-cell">${i === 9 ? '🎁' : ''}</div>`).join('');
+  document.getElementById('vcCount').textContent = `${count} / 10 pieczątek`;
+  document.getElementById('vcLeft').textContent = count >= 10 ? '· karta pełna!' : `· jeszcze ${10 - count} do nagrody`;
+  document.getElementById('vcInfo').textContent = LOKALNI_INFO[infoIdx++ % LOKALNI_INFO.length];
+  document.getElementById('vcQr').classList.remove('show');
+  document.getElementById('offerBtn').textContent = 'Skorzystaj z oferty';
+  drawQr(p);
   el.classList.add('show');
-  clearTimeout(stampToastT); stampToastT = setTimeout(() => el.classList.remove('show'), 4600);
+  window.__venueCard = p.n; // do testów headless
+  clearTimeout(venueCardT);
+  venueCardT = setTimeout(closeVenueCard, 11000); // karta nie blokuje jazdy na długo
+}
+{
+  const offerBtn = document.getElementById('offerBtn');
+  if (offerBtn) offerBtn.addEventListener('click', () => {
+    initAudio(); sndClick();
+    const qr = document.getElementById('vcQr');
+    const show = !qr.classList.contains('show');
+    qr.classList.toggle('show', show);
+    offerBtn.textContent = show ? 'Ukryj kod' : 'Skorzystaj z oferty';
+    clearInterval(qrT);
+    if (show) { // pasek ważności kodu (2 minuty w aplikacji; w grze szybciej, żeby było widać)
+      const bar = document.getElementById('vcQrBar'); let left = 120;
+      bar.style.width = '100%';
+      qrT = setInterval(() => { left -= 1; bar.style.width = Math.max(0, left / 120 * 100) + '%'; if (left <= 0) clearInterval(qrT); }, 1000);
+      clearTimeout(venueCardT); venueCardT = setTimeout(closeVenueCard, 30000);
+    }
+  });
+  for (const id of ['vcClose', 'vcGo']) {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', () => { initAudio(); sndClick(); closeVenueCard(); });
+  }
 }
 function collectStamp(p) {
-  stamps++;
-  p.sprite.scale.set(3.2, 3.2, 1); // zaliczona ikona mniejsza i przygaszona
+  const id = stampId(p), firstVisit = !p.done;
+  if (firstVisit) { p.done = true; stamps++; p.sprite.material.map = poiTexture(p.c, true); }
+  venueCards[id] = Math.min((venueCards[id] || 0) + 1, 10); // pieczątka na karcie tego lokalu
   renderStamps();
-  try {
-    const saved = JSON.parse(localStorage.getItem(STAMP_KEY) || '[]');
-    if (!saved.includes(stampId(p))) { saved.push(stampId(p)); localStorage.setItem(STAMP_KEY, JSON.stringify(saved)); }
-  } catch (e) { /* localStorage niedostępny - pieczątka liczy się tylko w tej sesji */ }
-  ding();
-  showStampToast(p);
+  saveCards();
+  sndStamp();
+  openVenueCard(p, true);
   if (stamps === 5 && !badgeShown) {
-    badgeShown = true;
+    badgeShown = true; pendingBadge = true; // panel odznaki po zamknięciu karty lokalu
     confetti();
     showBanner('🏅 Odznaka „Odkrywca okolicy” zdobyta!');
-    const panel = document.getElementById('badgePanel');
-    if (panel) setTimeout(() => { document.getElementById('stampToast')?.classList.remove('show'); panel.style.display = 'flex'; }, 1400);
   }
 }
 
@@ -914,6 +1093,7 @@ function applyHitAnim(dt) {
 
 function update(dt) {
   const inp = missions.blocking ? { steer: 0, gas: 0 } : readInput();
+  lastGas = inp.gas;
   if (missions.blocking) state.speed *= 0.8;
   // prędkość jak w prototypie: płynny gaz, mocny STOP, potem cofanie, łagodny wybieg
   if (inp.gas > 0) state.speed += 11.5 * inp.gas * dt;
@@ -949,7 +1129,7 @@ function update(dt) {
     break;
   }
   if (crashKind) {
-    if (crashSpeed > 2) bump();
+    if (crashSpeed > 2) bump(crashSpeed > 5); // mocne uderzenie = niższy ton
     const dirSign = crashDir;
     impact(crashKind, crashSpeed, state.x + Math.sin(state.heading) * 2.3, state.z + Math.cos(state.heading) * 2.3, dirSign);
     // kara tylko za mocne uderzenie w coś twardego; żywopłot i otarcia bez kary, w Lokalni+ bez kar w ogóle
@@ -990,14 +1170,21 @@ function update(dt) {
   camera.position.copy(camPos); camera.lookAt(camLook);
   applyHitAnim(dt);
 
-  // punkty: gwiazdki (Antek) albo pieczątki (Lokalni+)
+  // punkty: gwiazdki (Antek) albo karta lokalu z pieczątką (Lokalni+)
   for (const p of pois) {
-    if (p.done) continue;
-    if (Math.hypot(p.x - state.x, p.z - state.z) < 10) {
+    const dPoi = Math.hypot(p.x - state.x, p.z - state.z);
+    if (dPoi > 17) { p.inside = false; continue; }
+    if (dPoi >= 10 || p.inside) continue;
+    p.inside = true;
+    if (LOKALNI) {
+      const now = performance.now();
+      if (!p.lastVisit || now - p.lastVisit > 25000) { p.lastVisit = now; collectStamp(p); } // wizyta = pieczątka na karcie lokalu
+      else openVenueCard(p, false); // szybki powrót: tylko podgląd karty, bez kolejnej pieczątki
+    } else if (!p.done) {
       p.done = true;
-      p.sprite.material = p.sprite.material.clone(); p.sprite.material.opacity = 0.35; p.sprite.material.transparent = true;
-      if (LOKALNI) collectStamp(p);
-      else { flyStars(1, [innerWidth / 2, 48], () => { stars++; starsEl.textContent = stars; }); showBanner(`⭐ ${p.n}!`); ding(); }
+      p.sprite.material.map = poiTexture(p.c, true);
+      flyStars(1, [innerWidth / 2, 48], () => { stars++; starsEl.textContent = stars; });
+      showBanner(`⭐ ${p.n}!`); ding();
     }
   }
   if (!LOKALNI && Math.hypot(homeCenter.x - state.x, homeCenter.z - state.z) < 25 && Math.abs(state.speed) < 0.5 && stars > 0 && !state.homeShown) {
@@ -1005,10 +1192,7 @@ function update(dt) {
   }
   if (Math.hypot(homeCenter.x - state.x, homeCenter.z - state.z) > 40) state.homeShown = false;
 
-  if (engineOsc) {
-    engineOsc.frequency.value = 38 + Math.abs(state.speed) * 9;
-    engineGain.gain.value = 0.04 + Math.abs(state.speed) * 0.008;
-  }
+  updateEngine(state.speed, lastGas, true);
 }
 
 function loop() {
@@ -1017,16 +1201,21 @@ function loop() {
   if (playing) update(dt);
   else {
     menuPad();
-    if (engineGain) engineGain.gain.value = 0;
+    updateEngine(0, 0, false); // w menu silnik cichnie płynnie
     // w menu kamera krąży nad okolicą startu (Antek: dom, Lokalni+: okolice Kufloteki)
     camera.position.set(orbitCenter.x + Math.sin(t * 0.15) * 120, 70, orbitCenter.z + Math.cos(t * 0.15) * 120);
     camera.lookAt(orbitCenter.x, 10, orbitCenter.z);
     camInit = false;
   }
-  for (const p of pois) {
-    p.sprite.position.y = 6.4 + Math.sin(t * 2 + p.x) * 0.6;
-    if (LOKALNI && !p.done) { const s = 5.6 + Math.sin(t * 3 + p.x) * 0.35; p.sprite.scale.set(s, s, 1); } // pulsowanie ikony Lokalni+
+  for (const p of pois) { // znaczniki: rozmiar ekranowy (rosną z odległością, z limitem), lekki puls
+    const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
+    const base = Math.max(3.6, Math.min(11, d * 0.105)) * (p.done ? 0.72 : 1);
+    const s = base * (p.done ? 1 : 1 + Math.sin(t * 2.6 + p.x * 0.7) * 0.045);
+    p.sprite.scale.set(s * 0.8, s, 1);
+    p.sprite.position.y = 0.4 + (p.done ? 0 : Math.abs(Math.sin(t * 2 + p.x)) * 0.35);
   }
+  if (!LOKALNI) { const d = Math.hypot(homeCenter.x - camera.position.x, homeCenter.z - camera.position.z);
+    const s = Math.max(4.4, Math.min(12, d * 0.11)); homeSprite.scale.set(s * 0.8, s, 1); }
   pedestrians.update(playing ? dt : dt * 0.6, playing ? state.x : orbitCenter.x, playing ? state.z : orbitCenter.z, playing ? state.speed : 0);
   if (hornT > 0) hornT -= dt;
   extras.update(dt, t, stars, playing);
@@ -1097,6 +1286,13 @@ if (auto !== null) {
     for (const it of missions.items) res.push(`${Math.round(Math.hypot(it.x - c.x, it.z - c.z))}m/${hitsBuilding(it.x, it.z, 1.8) ? 'KOLIZJA' : 'ok'}`);
     window.__stats = 'veg ' + res.join(' ');
     const it = missions.items[0]; Object.assign(state, { x: it.x + 12, z: it.z, heading: -Math.PI / 2 });
+  }
+  if (qs.has('ludzie')) pedestrians.placeRow(state.x, state.z, state.heading);
+  if (qs.has('karta') && LOKALNI && pois.length) {
+    const p = pois.reduce((a, b) => (Math.hypot(b.x - state.x, b.z - state.z) < Math.hypot(a.x - state.x, a.z - state.z) ? b : a));
+    venueCards[stampId(p)] = 3; p.lastVisit = performance.now();
+    collectStamp(p); // karta z animacją przybicia 4. pieczątki
+    if (qs.has('qr')) setTimeout(() => document.getElementById('offerBtn')?.click(), 450);
   }
   if (qs.has('domcheck')) setTimeout(() => { const mi = document.getElementById('mini'), al = document.getElementById('album');
     window.__stats = `tryb=${LOKALNI ? 'lokalni' : 'antek'} stamps=${stamps} badge=${document.getElementById('badgePanel')?.style.display || '-'} mini=${mi?.style.display}/${mi?.querySelectorAll('.spot').length}spots album=${al?.style.display}/${al?.querySelectorAll('.stk').length}stk dirt=${extras.dirt.toFixed(2)} pois=${pois.length} spawnHit=${hitAtCar(start.x, start.z, start.heading)} peds=${pedestrians.count}`; }, 500);

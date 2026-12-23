@@ -156,7 +156,7 @@
           align-items: center; justify-content: center; gap: 6px; font-size: 20px; font-weight: 800; border-width: 3px; box-shadow: 0 4px 0 var(--asfalt); }
   #bM { top: 84px; } #bM::after { content: 'Auto'; font-size: 16px; }
   #albumBtn::after { content: 'Album'; font-size: 16px; }
-  #voiceBtn::after { content: 'Dźwięk'; font-size: 16px; }
+  #voiceBtn::after { content: 'Lektor'; font-size: 16px; } /* osobny od przycisku Dźwięk w HUD */
   #misBtn::after { content: 'Misje'; font-size: 16px; }
   .ctl { position: fixed; z-index: 5; display: none; align-items: center; justify-content: center; touch-action: none;
          font-size: 46px; font-weight: 800; }
@@ -356,22 +356,75 @@
   body.lokalni #speedBox { background: #131720; }
   body.lokalni #speedBox::after { background: #f06d51; }
   /* toast pieczątki z informacją o Lokalni+ */
-  #stampToast { position: fixed; left: 50%; bottom: 128px; translate: -50% 24px; z-index: 23; width: min(480px, 92vw);
-    display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: #fff; border: 3px solid #131720;
-    border-radius: 20px; box-shadow: 0 6px 0 #131720; opacity: 0; pointer-events: none; transition: opacity .25s, translate .35s var(--pop); }
-  #stampToast.show { opacity: 1; translate: -50% 0; }
-  #stampToast img { width: 54px; height: 54px; flex: none; }
-  #stampToast b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
-  #stampToast span { display: block; font-size: 15px; font-weight: 600; color: #3d4251; line-height: 1.35; }
-  #stampToast .pct { margin-left: auto; flex: none; padding: 1px 10px; background: #5f6b2a; color: #fff;
-    border: 3px solid #131720; border-radius: 4px 14px 14px 4px; font-size: 18px; font-weight: 800; transform: rotate(-6deg); }
-  @media (max-width: 560px) { #stampToast { bottom: 112px; } #stampToast b { font-size: 17px; } #stampToast span { font-size: 14px; } }
   /* panel odznaki w brandingu strony */
   body.lokalni #badgePanel .box { background: #faf6f0; border-color: #131720; box-shadow: 0 6px 0 #131720; }
   body.lokalni #badgePanel h2 { letter-spacing: -.03em; }
   body.lokalni #badgePanel a.mbtn { background: linear-gradient(135deg, #f27e65, #e35a3d); color: #fff; border-color: #131720; box-shadow: 0 6px 0 #131720; }
   #badgePanel .badge-logo { background: #131720; border-radius: 20px; padding: 10px 22px 4px; display: inline-block; }
   #badgePanel .badge-logo img { width: min(260px, 64vw); display: block; }
+
+  /* ---------- karta lokalu jak w aplikacji Lokalni+ ---------- */
+  #venueCard { position: fixed; inset: 0; z-index: 26; display: none; align-items: flex-end; justify-content: center;
+    background: rgba(19,23,32,.38); font-family: 'Manrope', system-ui, sans-serif; color: #131720; }
+  #venueCard.show { display: flex; }
+  #venueCard .sheet { width: min(540px, 96vw); max-height: 92vh; overflow-y: auto; background: #faf6f0;
+    border: 3px solid #131720; border-bottom: none; border-radius: 28px 28px 0 0; box-shadow: 0 -8px 0 rgba(19,23,32,.25);
+    padding: 16px 20px calc(18px + env(safe-area-inset-bottom)); animation: sheetUp .45s var(--pop); }
+  @media (min-width: 700px) { #venueCard { align-items: center; } #venueCard .sheet { border-radius: 28px; border-bottom: 3px solid #131720; } }
+  @keyframes sheetUp { from { translate: 0 60px; opacity: 0; } }
+  #venueCard .vc-head { display: flex; align-items: center; gap: 12px; }
+  #venueCard .vc-head img { width: 52px; height: 52px; flex: none; }
+  #venueCard .vc-head h3 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  #venueCard .vc-head small { display: block; font-size: 14px; font-weight: 700; color: #6b7080; }
+  #venueCard .vc-close { margin-left: auto; flex: none; width: 42px; height: 42px; border-radius: 50%; border: 3px solid #131720;
+    background: #fff; font-size: 20px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 #131720; }
+  #venueCard .vc-offer { display: flex; align-items: center; gap: 12px; margin-top: 14px; background: #fff;
+    border: 2px solid #e8e2d9; border-radius: 18px; padding: 12px 14px; }
+  #venueCard .vc-pct { flex: none; background: #5f6b2a; color: #fff; font-weight: 800; font-size: 20px;
+    padding: 4px 12px; border-radius: 4px 16px 16px 4px; transform: rotate(-5deg); }
+  #venueCard .vc-offer b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+  #venueCard .vc-offer span { display: block; font-size: 14px; font-weight: 600; color: #3d4251; }
+  #venueCard .vc-qr { display: none; text-align: center; margin-top: 14px; background: #fff; border: 2px solid #e8e2d9;
+    border-radius: 18px; padding: 16px; }
+  #venueCard .vc-qr.show { display: block; }
+  #venueCard .vc-qr .qrwrap { position: relative; width: 176px; height: 176px; margin: 0 auto; }
+  #venueCard .vc-qr canvas { width: 176px; height: 176px; display: block; }
+  #venueCard .vc-qr .qrwrap img { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 44px; height: 44px;
+    background: #fff; border-radius: 10px; padding: 3px; }
+  #venueCard .vc-qr p { margin: 10px 0 0; font-size: 15px; font-weight: 700; }
+  #venueCard .vc-qr .bar { height: 8px; border-radius: 99px; background: #e8e2d9; margin-top: 10px; overflow: hidden; }
+  #venueCard .vc-qr .bar i { display: block; height: 100%; width: 100%; background: #f06d51; border-radius: 99px; }
+  #venueCard .vc-stamps { margin-top: 14px; background: #fff; border: 2px solid #e8e2d9; border-radius: 18px; padding: 14px; }
+  #venueCard .vc-stamps .row { display: flex; align-items: center; gap: 10px; }
+  #venueCard .vc-stamps h4 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+  #venueCard .vc-chip { margin-left: auto; background: #f0f2de; color: #5f6b2a; border: 2px solid #a7b16c;
+    font-size: 12px; font-weight: 800; letter-spacing: .08em; padding: 2px 10px; border-radius: 999px; }
+  #venueCard .vc-reward { margin: 4px 0 10px; font-size: 15px; font-weight: 700; color: #b8432a; }
+  #venueCard .vc-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+  #venueCard .vc-cell { aspect-ratio: 1; border: 2.5px dashed #cfc8b8; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; font-size: 22px; color: #b8b0a0; background: #fffdf7; position: relative; }
+  #venueCard .vc-cell.on { border: 2.5px solid #f06d51; background: #fdece7; }
+  #venueCard .vc-cell img { width: 86%; height: 86%; object-fit: contain; }
+  #venueCard .vc-cell.stamp-in img { animation: stampIn .55s var(--pop); }
+  #venueCard .vc-cell.stamp-in::after { content: ''; position: absolute; inset: -3px; border-radius: 50%;
+    border: 3px solid #f06d51; animation: stampRing .55s ease-out forwards; }
+  @keyframes stampIn { 0% { transform: scale(2.4) rotate(-24deg); opacity: 0; } 55% { transform: scale(.92) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+  @keyframes stampRing { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
+  #venueCard .vc-count { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; font-size: 14px; font-weight: 700; color: #3d4251; white-space: nowrap; }
+  #venueCard .vc-count b { font-size: 17px; color: #131720; }
+  #venueCard .vc-count .max { margin-left: auto; color: #6b7080; font-size: 12px; }
+  #venueCard .vc-info { margin: 12px 2px 0; font-size: 15px; font-weight: 600; color: #3d4251; line-height: 1.4; }
+  #venueCard .vc-btns { display: flex; gap: 12px; margin-top: 16px; }
+  #venueCard .vc-btn { flex: 1; text-align: center; padding: 13px 10px; border-radius: 999px; border: 3px solid #131720;
+    font-size: 17px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 0 #131720; background: #fff; }
+  #venueCard .vc-btn.primary { background: linear-gradient(135deg, #f27e65, #e35a3d); color: #fff; }
+  #venueCard .vc-btn:active { translate: 0 3px; box-shadow: 0 1px 0 #131720; }
+  #venueCard .vc-fine { margin: 12px 2px 0; font-size: 12px; font-weight: 600; color: #9aa0ac; text-align: center; }
+  /* przycisk dźwięku w HUD */
+  #soundBtn { height: 50px; padding: 0 16px; border-radius: 999px; display: flex; align-items: center; gap: 6px;
+    font-size: 17px; font-weight: 800; cursor: pointer; }
+  body.lokalni #soundBtn { border-color: #131720; box-shadow: 0 4px 0 #131720; background: #fff; }
+  @media (max-width: 700px) { #soundBtn { height: 42px; padding: 0 12px; font-size: 19px; } #soundBtn span { display: none; } }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -418,11 +471,29 @@
 
 <div id="hud">
   <div id="starBox" class="sticker"><span class="ico">⭐</span><span id="stars">0</span><span id="stampDots"></span></div>
+  <div id="soundBtn" class="sticker press" tabindex="0" aria-label="Dźwięk włączony lub wyciszony">🔊<span>Dźwięk</span></div>
   <div id="speedBox"><span id="speed">0</span><small>km/h</small></div>
 </div>
 <canvas id="minimap" class="sticker" width="380" height="274"></canvas>
 <div id="banner" class="sticker"></div>
-<div id="stampToast" role="status"><img id="stampToastIco" alt=""><div><b id="stampToastTitle"></b><span id="stampToastText"></span></div><b class="pct">%</b></div>
+<div id="venueCard" role="dialog" aria-label="Karta lokalu Lokalni+"><div class="sheet">
+  <div class="vc-head"><img id="vcIco" alt=""><div><h3 id="vcName"></h3><small id="vcCat"></small></div>
+    <button class="vc-close" id="vcClose" aria-label="Zamknij">✕</button></div>
+  <div class="vc-offer"><b class="vc-pct" id="vcPct">%</b><div><b id="vcOfferTitle"></b><span id="vcOfferSub"></span></div></div>
+  <div class="vc-qr" id="vcQr"><div class="qrwrap"><canvas id="vcQrCanvas" width="352" height="352"></canvas><img id="vcQrIco" alt=""></div>
+    <p>Pokaż kod przy kasie 📷</p><p style="color:#6b7080;font-size:14px">Kod działa 2 minuty, a lokal potwierdza realizację swoim PIN-em.</p>
+    <div class="bar"><i id="vcQrBar"></i></div></div>
+  <div class="vc-stamps">
+    <div class="row"><h4>Twoja karta pieczątek</h4><span class="vc-chip" id="vcChip">ZBIERASZ</span></div>
+    <p class="vc-reward" id="vcReward"></p>
+    <div class="vc-grid" id="vcGrid"></div>
+    <div class="vc-count"><b id="vcCount"></b><span id="vcLeft"></span><span class="max">max 3/dzień</span></div>
+  </div>
+  <p class="vc-info" id="vcInfo"></p>
+  <div class="vc-btns"><div class="vc-btn" id="offerBtn" tabindex="0">Skorzystaj z oferty</div>
+    <div class="vc-btn primary" id="vcGo" tabindex="0">Jedziemy dalej 🚗</div></div>
+  <p class="vc-fine">Podgląd gry — prawdziwe oferty, rabaty i nagrody znajdziesz w aplikacji Lokalni+.</p>
+</div></div>
 
 <div class="ctl sticker press" id="bL" aria-label="w lewo">◀</div>
 <div class="ctl sticker press" id="bR" aria-label="w prawo">▶</div>
@@ -431,7 +502,7 @@
 <div class="ctl sticker press" id="bH" aria-label="klakson">📯</div>
 <div class="side sticker press" id="bM" aria-label="zmień auto">🚗</div>
 
-<script src="lokalni-brand.js?v=v2-2026-12-23-6"></script>
+<script src="lokalni-brand.js?v=v2-2026-12-23-7"></script>
 <script>
   // tryb gry (v2): domyślnie Antek, ?tryb=lokalni = publiczny Lokalni+
   window.LOKALNI = new URLSearchParams(location.search).get('tryb') === 'lokalni';
@@ -447,7 +518,6 @@
       `@font-face{font-family:Manrope;font-weight:700 800;font-display:swap;src:url(${window.LOKALNI_FONT800}) format('woff2')}`;
     document.head.appendChild(gf);
     document.getElementById('lokalniLogo').src = window.LOKALNI_LOGO;
-    document.getElementById('stampToastIco').src = window.LOKALNI_ICON;
     document.getElementById('menuSub').textContent = 'Rabaty i pieczątki w lokalach z Twojej okolicy. Startujemy na Odolanach — Wola, Warszawa, okolice ul. Jana Kazimierza.';
     document.getElementById('modePlus').classList.add('on');
     const ico = `<img src="${window.LOKALNI_ICON}" alt="">`;
@@ -476,7 +546,7 @@
 <script>
   // Wersja gry - zmieniana przy każdej publikacji (tools/publish.sh). Każdy plik gry dostaje ?v=wersja,
   // więc telefon po aktualizacji od razu pobiera nowe pliki zamiast starych z pamięci podręcznej.
-  window.GAME_V = 'v2-2026-12-23-6'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
+  window.GAME_V = 'v2-2026-12-23-7'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
   (() => {
     const v = '?v=' + window.GAME_V, imports = {};
     for (const m of ['buildings', 'cars', 'chunks', 'details', 'estakada', 'extras', 'fuel', 'kw-streets', 'logos', 'map-edits', 'missions',
