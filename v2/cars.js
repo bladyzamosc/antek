@@ -372,7 +372,7 @@ export function makeCar(def) {
   // dach w kontrastowym kolorze (Mini): biały, a przy białym lakierze czarny
   const roofC = m.roofColor ? new THREE.Color(def.color === 0xf2f2f2 ? 0x1c1d20 : m.roofColor) : paintC;
   const pillarCol = m.blackPillars ? blackC : paintC;
-  const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); // bryłowate auto prototypu
   const black = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
 
   // dolna część nadwozia: 3 odcinki - tył i przód z teksturą (światła, grill, logo), środek z kolorami wierzchołków

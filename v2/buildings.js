@@ -8,21 +8,21 @@ const STYLE = { apartments: 0, residential: 0, office: 1, retail: 2, commercial:
   service: 4, outbuilding: 4, garage: 4, garages: 4, shed: 4, detached: 5, house: 5, semidetached_house: 5, church: 6,
   school: 7, kindergarten: 7, university: 1, college: 1, hospital: 1 };
 // paleta prototypu: kremowe elewacje z pastelowymi akcentami (brzoskwinia, mięta, masło, róż, błękit)
-const PALETTE = {
-  0: [0xf7f1e3, 0xf3e3cf, 0xe6efdc, 0xf9ecd2, 0xf6e3e0, 0xe2ecf5, 0xf1e8d8, 0xe9f0e2],
-  1: [0xdcebf5, 0xcfe0ee], 2: [0xf7ecd9, 0xf3e2c8], 3: [0xd8e2d4, 0xe6e0d0, 0xc9d8e2, 0xe8ddca],
-  4: [0xe8dcc6, 0xdfd2ba], 5: [0xf7ecd9, 0xfaf3e6], 6: [0xc97a52], 7: [0xfaf3e2, 0xe8f2ee],
+const PALETTE = { // jasne kremowo-szare bryły prototypu
+  0: [0xe8e2d4, 0xd9d4c7, 0xf4f4f2, 0xe2e8ec, 0xeee6d8, 0xd7dee5],
+  1: [0xd7dee5, 0xcfd9e2], 2: [0xf7f3df, 0xeee6d8], 3: [0xd9d4c7, 0xcfd9e2],
+  4: [0xe8e2d4, 0xd9d4c7], 5: [0xf7f3df, 0xfffdf4], 6: [0xc98d54], 7: [0xf7f3df, 0xeaf6e9],
 };
-const ROOFS = [0xb5653f, 0x8a9a7b, 0x6d7f92, 0xc98a5a, 0x9a7b8f]; // terakota, szałwia, łupek, piasek, śliwka
+const ROOFS = [0x33475c, 0x46525e, 0x5a6672, 0x7a4a3a]; // ciemne dachy/attyki prototypu
 // stylizacja koloru ze zdjęcia: rozjaśnij i ociepl, żeby żaden blok nie był czarny/szary jak w rzeczywistości
-const stylize = (c, minL = 0.66) => {
+const stylize = (c, minL = 0.72) => { // kolor ze zdjęcia -> jasna kremowo-szara bryła prototypu
   const hsl = {}; c.getHSL(hsl);
-  c.setHSL(hsl.h, Math.min(0.5, Math.max(hsl.s, 0.14)), Math.min(0.9, Math.max(hsl.l, minL)));
-  return c.lerp(new THREE.Color(0xf7ecd9), 0.38); // domieszka kremu: elewacje ciepłe jak w prototypie
+  c.setHSL(hsl.h, Math.min(0.22, hsl.s), Math.min(0.92, Math.max(hsl.l, minL)));
+  return c.lerp(new THREE.Color(0xe8e2d4), 0.55);
 };
-const FLOOR = 3.0, COLW = 2.7;
+const FLOOR = 3.4, COLW = 5.6; // większe, rzadsze okna prototypu
 // balustrady balkonów: wesołe, ale nie krzykliwe kolory (jeden kolor na blok)
-const BALC_COLORS = [0xffc83d, 0xff8a65, 0x7fd1ae, 0x7cc4f2, 0xf2a7c3, 0xb9a6f0];
+const BALC_COLORS = [0x8b98a5, 0xa2674a, 0x5a7186, 0xc98d54]; // stonowane balkony prototypu
 
 const facadeShader = (sh) => {
   sh.vertexShader = 'attribute vec2 aFac; attribute vec3 aB; attribute vec4 aGround; varying vec2 vFac; varying vec3 vB; varying float vNy; varying vec4 vGround;\n' +
@@ -33,32 +33,32 @@ const facadeShader = (sh) => {
     int st = int(vB.y + 0.5);
     bool shop = mod(fl, 2.0) > 0.5, balc = fl > 1.5;
     float fy = fract(y / ${FLOOR.toFixed(1)}), col = floor(a / ${COLW}), fx = fract(a / ${COLW});
-    vec3 sky = mix(vec3(0.35, 0.58, 0.75), vec3(0.78, 0.92, 0.99), smoothstep(0.15, 0.95, fy)); // jasne, błękitne szyby jak w prototypie
+    vec3 sky = vec3(0.42, 0.55, 0.66); // płaskie ciemnobłękitne okna prototypu
     vec3 c = diffuseColor.rgb;
     if (vGround.a > 0.5 && y < 3.6 && y > 0.45) c = vGround.rgb; // parter w innym kolorze (ze zdjęcia)
-    if (y > H - 0.55) c = mix(c, vec3(1.0, 0.98, 0.92), 0.45); // jasna attyka
-    else if (y < 0.45) c = mix(c, vec3(0.62, 0.5, 0.42), 0.55); // ciepły cokół
+    if (y > H - 0.85) c = vec3(0.2, 0.28, 0.36); // ciemna attyka prototypu
+    else if (y < 0.4) c = vec3(0.45, 0.4, 0.36); // cokół
     else if (st == 0 || st == 2) {                     // mieszkalne / handlowe
       if (y < 3.6 && (shop || st == 2)) {              // witryny w parterze
         float m = fract(a / 2.0);
         float ah = mod(floor(a / 8.0) * 7.0, 5.0); // kolor markizy zmienia się co lokal
         vec3 awn = ah < 0.5 ? vec3(0.91, 0.33, 0.18) : ah < 1.5 ? vec3(0.12, 0.62, 0.46) : ah < 2.5 ? vec3(0.98, 0.64, 0.18) : ah < 3.5 ? vec3(0.18, 0.64, 0.78) : vec3(0.96, 0.47, 0.71);
-        if (y > 3.32) c = fract(a / 1.8) < 0.5 ? awn : vec3(1.0, 0.99, 0.95); // cienki pas markizy w paski nad witryną
-        else if (m < 0.03 || y < 0.6) c = vec3(0.16, 0.25, 0.35);
-        else c = mix(vec3(0.98, 0.78, 0.5), vec3(0.45, 0.78, 0.9), smoothstep(0.6, 3.32, y)); // ciepłe wnętrze u dołu, błękit szkła u góry
+        if (y > 2.95) c = fract(a / 1.1) < 0.5 ? awn : vec3(1.0, 0.99, 0.95); // szeroka pasiasta markiza prototypu
+        else if (m < 0.035 || y < 0.55) c = vec3(0.09, 0.2, 0.31); // granatowe ramy witryn
+        else c = vec3(0.62, 0.83, 0.9); // płaskie jasne szkło witryn
       } else if (st == 0 && y >= 3.6) {
-        bool bcol = balc && mod(col, 2.0) < 0.5;
-        float y0 = bcol ? 0.04 : 0.3, x0 = bcol ? 0.16 : 0.24;
-        if (fy > y0 && fy < 0.83 && fx > x0 && fx < 1.0 - x0) {
-          float e = min(min(fy - y0, 0.83 - fy) * ${FLOOR.toFixed(1)}, min(fx - x0, 1.0 - x0 - fx) * ${COLW});
-          c = (e < 0.07 || abs(fx - 0.5) * ${COLW} < 0.035) ? vec3(1.0, 0.99, 0.96) : (mod(col * 3.0 + floor(y / ${FLOOR.toFixed(1)}) * 7.0, 9.0) < 0.5 ? vec3(1.0, 0.9, 0.68) : sky); // białe ramy, część okien ciepło oświetlona
+        bool bcol = balc && mod(col, 3.0) < 0.5;
+        float y0 = 0.38, x0 = 0.36;
+        if (fy > y0 && fy < 0.72 && fx > x0 && fx < 1.0 - x0) {
+          float e = min(min(fy - y0, 0.72 - fy) * ${FLOOR.toFixed(1)}, min(fx - x0, 1.0 - x0 - fx) * ${COLW});
+          c = e < 0.09 ? vec3(0.96, 0.97, 0.98) : sky; // duże płaskie okna, białe ramy
         }
       } else if (st == 0 && y < 3.6) {                 // parter mieszkalny: okna + co jakiś czas drzwi klatki
         if (mod(col, 7.0) < 0.5) { if (y < 2.4 && fx > 0.25 && fx < 0.75) c = vec3(0.25, 0.22, 0.2); if (y > 2.4 && y < 2.6) c = vec3(0.3); }
         else if (fy > 0.35 && fy < 0.8 && fx > 0.28 && fx < 0.72) c = sky;
       }
     } else if (st == 1) {                              // biurowiec: pasy szkła z podziałami
-      if (fy > 0.18 && fy < 0.92) c = fract(a / 1.35) < 0.04 ? vec3(0.92, 0.95, 0.97) : mix(vec3(0.45, 0.68, 0.82), vec3(0.8, 0.92, 0.99), fy);
+      if (fy > 0.25 && fy < 0.82 && fract(a / 3.2) > 0.12 && fract(a / 3.2) < 0.88) c = sky; // biurowiec: duże okna zamiast pasów szkła
     } else if (st == 3) {                              // hala: blacha trapezowa + pas okien
       c *= 0.9 + 0.1 * step(0.5, fract(a / 0.35));
       if (y > 3.4 && y < 4.3 && fract(a / 6.0) < 0.6) c = sky;
@@ -143,7 +143,7 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
       let nx = -dz / l, nz = dx / l;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       if (pointInPoly(P, mx + nx * 0.2, mz + nz * 0.2)) { nx = -nx; nz = -nz; }
-      const balc = st === 0 && levels >= 4 && l >= 9;
+      const balc = false; // czyste bryły prototypu, bez wystających płyt balkonów
       const flags = (hasShop ? 1 : 0) + (balc ? 2 : 0);
       const A = [a[0], 0, a[1]], B = [b[0], 0, b[1]], Ct = [b[0], wallTop, b[1]], D = [a[0], wallTop, a[1]];
       const fA = [along, 0], fB = [along + l, 0], fC = [along + l, wallTop], fD = [along, wallTop];
@@ -157,7 +157,7 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
         const bcol = BALC_COLORS[(idx * 5 + 3) % BALC_COLORS.length];
         const c0 = Math.ceil(along / COLW), c1 = Math.floor((along + l) / COLW) - 1;
         for (let c = c0; c <= c1; c++) {
-          if (c % 2 !== 0) continue;
+          if (c % 3 !== 0) continue; // rzadsze balkony, czysta bryła prototypu
           const t = ((c + 0.5) * COLW - along) / l;
           if (t * l < 1.2 || (1 - t) * l < 1.2) continue;
           for (let f = 2; f < levels; f++) balconies.push({ x: a[0] + dx * t + nx * 0.62, z: a[1] + dz * t + nz * 0.62, y: f * FLOOR, rot: Math.atan2(nx, nz), c: bcol });
