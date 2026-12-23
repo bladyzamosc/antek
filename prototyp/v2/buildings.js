@@ -7,23 +7,28 @@ const W = (p) => [p[0], -p[1]];
 const STYLE = { apartments: 0, residential: 0, office: 1, retail: 2, commercial: 2, supermarket: 2, warehouse: 3, industrial: 3,
   service: 4, outbuilding: 4, garage: 4, garages: 4, shed: 4, detached: 5, house: 5, semidetached_house: 5, church: 6,
   school: 7, kindergarten: 7, university: 1, college: 1, hospital: 1 };
-// paleta prototypu: kremowe elewacje z pastelowymi akcentami (brzoskwinia, mięta, masło, róż, błękit)
-const PALETTE = { // ciepła, nasycona paleta prototypu: krem, piasek, brzoskwinia, mięta, błękit
-  0: [0xf6d7a8, 0xf2c4a0, 0xf7e3b2, 0xeeb9a4, 0xd8e4ae, 0xf4dcc0, 0xf2c9c0, 0xe8d0a4, 0xe4e8bc, 0xf7dfc4],
-  1: [0xd8e4c4, 0xf2d8a8, 0xe8dcc0], 2: [0xf7dfae, 0xf2c4a0, 0xd8e8bc], 3: [0xe8c9a0, 0xe0d0ae],
-  4: [0xf2ddba, 0xe8d0a4], 5: [0xf7e3b2, 0xfff3d6, 0xf2c9c0], 6: [0xd89a5c], 7: [0xf7dfae, 0xcfe8bc, 0xf2c9c0],
+// Kolorystyka PRAWDZIWYCH Odolan (uwaga Emila): nowe osiedla to biel, jasna szarość,
+// grafit, beż i cegła z ciemnymi ramami; starsze bloki szare/beżowe. Źródłem prawdy per
+// budynek są kolory ze zdjęć Mapillary (facades.json) - paleta poniżej to tylko zapas
+// dla budynków bez zdjęcia, w tych samych, rzeczywistych tonach (bez pastelowej fantazji).
+const PALETTE = {
+  0: [0xf2f2ef, 0xe9e9e5, 0xdededa, 0xd2d2ce, 0xe7e1d3, 0xdbd3c0, 0xcabfa8, 0xbdbdb8, 0xa7abad, 0x7c8085],
+  1: [0xe8eaec, 0xd5d9dc, 0x565b61], 2: [0xf0eee8, 0xe3dccb, 0xb98a6d], 3: [0xc9c9c4, 0xb5b0a2],
+  4: [0xe6e3da, 0xd6d0c0], 5: [0xf4f1e8, 0xe9dfca, 0xb98a6d], 6: [0xa9714f], 7: [0xf0eee6, 0xe2dcc8, 0xd8d8d2],
 };
-const ACCENTS = [0xe85d3d, 0x1f9e8a, 0xf2a81d, 0x2c7fbf, 0xe86a92, 0x5da244, 0x7a5fc0, 0xd94f3d];
-const ROOFS = [0x2e4055, 0x3d4a5c, 0x6b4232, 0x4a3a52, 0x274156]; // ciemne dachy/attyki prototypu
+// akcenty elewacji jak na Odolanach: grafit, cegła, oliwka, stonowany teal, piasek
+const ACCENTS = [0x3a3f45, 0x9c5a44, 0x6b7248, 0x4a6b6e, 0xb09a72, 0x5a6270, 0x8a6a52, 0x44586b];
+const ROOFS = [0x3c4046, 0x4a4d52, 0x5d5248, 0x33373d, 0x6b5a4a]; // grafitowe/szare dachy i attyki
 const hash2 = (x, z, k = 0) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.7) * 43758.5453; return v - Math.floor(v); };
-// kolor ze zdjęcia tylko lekko barwi pastelową bryłę (zdjęcia dawały szare bloki)
-const stylize = (c, warm) => {
+// kolor ze zdjęcia Mapillary bierzemy wiernie; tylko czyszczenie: lekki lift bardzo ciemnych
+// i przycięcie przesadnego nasycenia (zdjęcia w cieniu bywają brudne), bez zmiany odcienia
+const stylize = (c) => {
   const hsl = {}; c.getHSL(hsl);
-  c.setHSL(hsl.h, Math.max(0.34, Math.min(0.55, hsl.s + 0.18)), Math.max(0.66, Math.min(0.78, hsl.l + 0.18)));
-  return c.lerp(warm, 0.8);
+  c.setHSL(hsl.h, Math.min(hsl.s, 0.42), Math.max(0.3, Math.min(0.94, hsl.l * 1.04 + 0.02)));
+  return c;
 };
 const FLOOR = 3.4, COLW = 4.7; // duże, czytelne okna prototypu
-const BALC_COLORS = [0xe85d3d, 0x1f9e8a, 0xf2a81d, 0x2c7fbf, 0xe86a92, 0x5da244];
+const BALC_COLORS = [0x3a3f45, 0xf0f0ec, 0x9c5a44, 0x5a6e5a, 0x4a5a6e, 0xb09a72]; // balustrady: grafit/biel/cegła jak na osiedlach
 
 const facadeShader = (sh) => {
   sh.vertexShader = 'attribute vec2 aFac; attribute vec3 aB; attribute vec4 aGround; attribute vec3 aAccent; varying vec2 vFac; varying vec3 vB; varying float vNy; varying vec4 vGround; varying vec3 vAccent;\n' +
@@ -34,40 +39,40 @@ const facadeShader = (sh) => {
     int st = int(vB.y + 0.5);
     bool shop = mod(fl, 2.0) > 0.5, balc = fl > 1.5;
     float fy = fract(y / ${FLOOR.toFixed(1)}), col = floor(a / ${COLW}), fx = fract(a / ${COLW});
-    vec3 sky = vec3(0.36, 0.62, 0.82); // płaskie błękitne okna prototypu
+    vec3 sky = vec3(0.42, 0.56, 0.66); // szkło okien: stonowany błękit-szarość jak w rzeczywistości
     vec3 c = diffuseColor.rgb;
     c *= 0.965 + 0.055 * step(0.5, fract(a / 9.4)); // pionowe panele elewacji
     if (fy < 0.045 && y > 3.6) c *= 0.86; // cień pod stropem piętra
     if (vGround.a > 0.5 && y < 3.6 && y > 0.45) c = mix(c, vGround.rgb, 0.55);
-    if (y > H - 0.85) c = vec3(0.16, 0.24, 0.34); // ciemna attyka prototypu
-    else if (y > H - 1.25 && H > 7.0) c = mix(c, vAccent, 0.35); // kolorowy gzyms
-    else if (y < 0.4) c = vec3(0.42, 0.34, 0.28); // cokół
+    if (y > H - 0.85) c = vec3(0.23, 0.25, 0.28); // grafitowa attyka
+    else if (y > H - 1.25 && H > 7.0) c = mix(c, vAccent, 0.22); // pas gzymsu w kolorze akcentu budynku
+    else if (y < 0.4) c = vec3(0.38, 0.37, 0.36); // szary cokół
     else if (st == 0 || st == 2) {                     // mieszkalne / handlowe
       if (y < 3.6 && (shop || st == 2)) {              // witryny w parterze
         float m = fract(a / 2.0);
         float ah = mod(floor(a / 8.0) * 7.0, 5.0);
-        vec3 awn = ah < 0.5 ? vec3(0.91, 0.33, 0.18) : ah < 1.5 ? vec3(0.12, 0.62, 0.46) : ah < 2.5 ? vec3(0.98, 0.64, 0.18) : ah < 3.5 ? vec3(0.18, 0.64, 0.78) : vec3(0.96, 0.47, 0.71);
+        vec3 awn = ah < 0.5 ? vec3(0.72, 0.30, 0.22) : ah < 1.5 ? vec3(0.20, 0.45, 0.38) : ah < 2.5 ? vec3(0.82, 0.58, 0.24) : ah < 3.5 ? vec3(0.25, 0.45, 0.58) : vec3(0.62, 0.36, 0.42); // markizy lokali: kolorowe, ale nie neonowe
         if (y > 3.18) c = vAccent; // kolorowy pas nad witryną (pod szyldem)
         else if (y > 2.78) c = fract(a / 0.85) < 0.5 ? awn : vec3(1.0, 0.98, 0.92); // pasiasta markiza
-        else if (m < 0.045 || y < 0.55) c = vec3(0.09, 0.2, 0.31); // granatowe ramy witryn
+        else if (m < 0.045 || y < 0.55) c = vec3(0.16, 0.18, 0.20); // grafitowe ramy witryn
         else {
-          c = mix(vec3(0.55, 0.82, 0.9), vec3(0.85, 0.96, 1.0), y / 2.8); // jasne szkło
+          c = mix(vec3(0.52, 0.66, 0.72), vec3(0.78, 0.86, 0.88), y / 2.8); // szkło witryn
           float poster = hash21(vec2(floor(a / 2.0), floor(a / 8.0)));
-          if (poster > 0.45 && m > 0.18 && m < 0.72 && y > 0.95 && y < 2.15) c = poster > 0.78 ? vec3(1.0, 0.78, 0.25) : poster > 0.62 ? vec3(0.98, 0.55, 0.65) : vec3(0.45, 0.85, 0.6); // plakaty w witrynie
-          if (mod(a, 8.0) > 3.55 && mod(a, 8.0) < 4.45 && y < 2.45) c = vec3(0.13, 0.25, 0.38); // drzwi lokalu
+          if (poster > 0.45 && m > 0.18 && m < 0.72 && y > 0.95 && y < 2.15) c = poster > 0.78 ? vec3(0.92, 0.72, 0.30) : poster > 0.62 ? vec3(0.85, 0.55, 0.55) : vec3(0.45, 0.68, 0.50); // plakaty w witrynie
+          if (mod(a, 8.0) > 3.55 && mod(a, 8.0) < 4.45 && y < 2.45) c = vec3(0.20, 0.22, 0.25); // drzwi lokalu
         }
       } else if (st == 0 && y >= 3.6) {
         float y0 = 0.32, x0 = 0.29;
         float lit = hash21(vec2(col * 3.1, floor(y / ${FLOOR.toFixed(1)}) * 7.7));
         if (fy > y0 && fy < 0.78 && fx > x0 && fx < 1.0 - x0) {
           float e = min(min(fy - y0, 0.78 - fy) * ${FLOOR.toFixed(1)}, min(fx - x0, 1.0 - x0 - fx) * ${COLW});
-          vec3 glass = lit > 0.82 ? vec3(1.0, 0.78, 0.42) : mix(sky, vec3(0.75, 0.92, 1.0), fy); // część okien ciepło świeci
-          c = e < 0.11 ? vec3(0.12, 0.22, 0.34) : glass; // granatowe ramy jak kontury prototypu
-          if (abs(fx - 0.5) < 0.018 && e >= 0.11) c = vec3(0.96, 0.97, 0.98); // słupek okna
-        } else if (lit > 0.74 && fy > y0 && fy < 0.78 && ((fx > x0 - 0.13 && fx < x0 - 0.02) || (fx > 1.0 - x0 + 0.02 && fx < 1.0 - x0 + 0.13))) c = mix(c, vAccent, 0.72); // okiennice
+          vec3 glass = lit > 0.86 ? vec3(0.98, 0.80, 0.52) : mix(sky, vec3(0.68, 0.78, 0.84), fy); // część okien ciepło świeci
+          c = e < 0.11 ? vec3(0.17, 0.19, 0.22) : glass; // ciemne ramy okien jak na nowych osiedlach
+          if (abs(fx - 0.5) < 0.018 && e >= 0.11) c = vec3(0.25, 0.27, 0.30); // słupek okna
+        } else if (lit > 0.6 && fy > y0 && fy < 0.78 && ((fx > x0 - 0.13 && fx < x0 - 0.02) || (fx > 1.0 - x0 + 0.02 && fx < 1.0 - x0 + 0.13))) c = mix(c, vAccent, 0.38); // panel elewacji przy oknie (akcent budynku)
       } else if (st == 0 && y < 3.6) {                 // parter mieszkalny: okna + co jakiś czas drzwi klatki
-        if (y > 3.05) c = mix(c, vAccent, 0.45); // kolorowy pas parteru mieszkalnego
-        else if (mod(col, 7.0) < 0.5) { if (y < 2.45 && fx > 0.24 && fx < 0.76) c = vAccent * 0.75; if (y > 2.45 && y < 2.65) c = vec3(0.16, 0.24, 0.34); }
+        if (y > 3.05) c = mix(c, vAccent, 0.28); // pas parteru w akcencie budynku
+        else if (mod(col, 7.0) < 0.5) { if (y < 2.45 && fx > 0.24 && fx < 0.76) c = vAccent * 0.75; if (y > 2.45 && y < 2.65) c = vec3(0.23, 0.25, 0.28); }
         else if (fy > 0.32 && fy < 0.8 && fx > 0.27 && fx < 0.73) c = hash21(vec2(col, 4.0)) > 0.75 ? vec3(1.0, 0.78, 0.42) : sky;
       }
     } else if (st == 1) {                              // biurowiec: pasy szkła z podziałami
@@ -80,13 +85,13 @@ const facadeShader = (sh) => {
       if (fy > 0.3 && fy < 0.78 && fract(a / 3.4) > 0.3 && fract(a / 3.4) < 0.7) c = fract(a / 3.4) < 0.32 || fract(a / 3.4) > 0.68 ? vec3(0.95) : sky;
     } else if (st == 7) {                              // szkoła / przedszkole: szerokie pasy okien + kolorowe panele
       float k = mod(floor(a / 9.0), 3.0);
-      vec3 accent = k < 0.5 ? vec3(0.98, 0.78, 0.24) : (k < 1.5 ? vec3(0.36, 0.74, 0.45) : vec3(0.35, 0.6, 0.86));
+      vec3 accent = k < 0.5 ? vec3(0.85, 0.68, 0.28) : (k < 1.5 ? vec3(0.42, 0.62, 0.42) : vec3(0.38, 0.52, 0.68));
       if (fract(a / 9.0) < 0.14) c = accent;
       else if (fy > 0.22 && fy < 0.86 && fract(a / 3.0) > 0.06 && fract(a / 3.0) < 0.94) c = fract(a / 1.5) < 0.04 ? vec3(0.9) : sky;
     } else if (st == 6) {                              // kościół: wysokie okna
       if (y > 2.0 && y < H - 3.0 && fract(a / 4.0) > 0.42 && fract(a / 4.0) < 0.58) c = vec3(0.25, 0.3, 0.42);
     }
-    c *= 0.84 + 0.16 * min(y / 2.2, 1.0); // miękki cień kontaktowy przy ziemi
+    c *= 0.88 + 0.12 * min(y / 2.2, 1.0); // miękki cień kontaktowy przy ziemi
     diffuseColor.rgb = c;
   }`);
 };
@@ -142,12 +147,12 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
     const pick = Math.floor(hash2(cx, cz, idx % 13) * pal.length);
     let base = tmp.setHex(pal[pick]).clone();
     const fz = FACADES[bd.id];
-    if (fz) base = stylize(tmp.set(fz.c).clone(), base);
-    else if (bd.c) base = stylize(tmp.set(bd.c).clone(), base);
-    if (bd.home) base = tmp.setHex(0xf6c98a).clone();
+    if (fz) base = stylize(tmp.set(fz.c).clone()); // kolor ze zdjęcia Mapillary = prawda o budynku
+    else if (bd.c) base = stylize(tmp.set(bd.c).clone());
+    if (bd.home && !fz && !bd.c) base = tmp.setHex(0xe8e4da).clone();
     const accent = new THREE.Color(ACCENTS[Math.floor(hash2(cz, cx, 9) * ACCENTS.length)]);
     curAccent = [accent.r, accent.g, accent.b];
-    if (fz?.g) { const gc = stylize(new THREE.Color(fz.g), accent.clone()); curGround = [gc.r, gc.g, gc.b, 1]; } else curGround = [accent.r, accent.g, accent.b, st === 0 || st === 2 ? 1 : 0];
+    if (fz?.g) { const gc = stylize(new THREE.Color(fz.g)); curGround = [gc.r, gc.g, gc.b, 1]; } else curGround = [accent.r, accent.g, accent.b, st === 0 || st === 2 ? 1 : 0];
     const levels = bd.l || Math.max(1, Math.round(bd.h / FLOOR));
     const isHouse = st === 5;
     const wallTop = isHouse ? Math.max(3, bd.h - 2.5) : bd.h + 0.5; // attyka 0,5 m nad dachem płaskim
@@ -190,7 +195,7 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
     }
 
     // dach
-    const roofCol = tmp.setHex(isHouse ? 0xa85f3d : bd.home ? 0xc98a5a : ROOFS[(idx * 3 + 1) % ROOFS.length]).clone();
+    const roofCol = tmp.setHex(isHouse ? 0x7a5a48 : ROOFS[(idx * 3 + 1) % ROOFS.length]).clone();
     if (isHouse) { // dach kopertowy do środka
       for (let i = 0; i < P.length; i++) {
         const a = P[i], b = P[(i + 1) % P.length];
@@ -224,7 +229,7 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
   scene.add(new THREE.Mesh(g, wallMat));
   const eg = new THREE.BufferGeometry();
   eg.setAttribute('position', new THREE.Float32BufferAttribute(edgePos, 3));
-  scene.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x17324f, transparent: true, opacity: 0.32 })));
+  scene.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x2c3138, transparent: true, opacity: 0.16 }))); // delikatny kontur bryły
 
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.Float32BufferAttribute(roofG.pos, 3));
@@ -242,7 +247,7 @@ export function buildBuildings(scene, MAP, FACADES = {}) {
       for (let i = 0; i < pos.count; i++) { const top = nor.getY(i) > 0.5, k = top ? 1.0 : pos.getY(i) > 0 ? 0.92 : 0.8; vc.push(k, k, k); }
       railGeo.setAttribute('color', new THREE.Float32BufferAttribute(vc, 3));
     }
-    const slabMat = new THREE.MeshLambertMaterial({ color: 0xfff8ea });
+    const slabMat = new THREE.MeshLambertMaterial({ color: 0xe9e9e6 });
     const railMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     const slabs = [], rails = [];

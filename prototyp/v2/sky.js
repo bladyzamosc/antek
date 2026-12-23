@@ -32,7 +32,7 @@ export function buildSky(scene, sunDir) {
     const g = new THREE.Group();
     const n = 4 + Math.floor(R(i, 1) * 4);
     for (let j = 0; j < n; j++) {
-      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), cloudMat);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), cloudMat); // gładkie chmury
       const sx = 30 + R(i * 7 + j, 2) * 34;
       b.scale.set(sx, sx * 0.55, sx * 0.8);
       b.position.set((j - n / 2) * 22 + R(i, j + 3) * 10, R(i, j + 9) * 8, (R(i, j + 5) - 0.5) * 24);

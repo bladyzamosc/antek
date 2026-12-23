@@ -499,15 +499,14 @@ export function buildDetails(scene, MAP) {
 
   // --- partery: prawdziwe markizy, donice z kwiatami, ławki, słupki (jedna scalona geometria) ---
   const propGeos = [];
-  const propAdd = (g, color) => {
-    const gg = g.index ? g.toNonIndexed() : g;
-    if (!gg.attributes.normal) gg.computeVertexNormals();
-    const c = C(color), col = new Float32Array(gg.attributes.position.count * 3);
-    for (let i = 0; i < gg.attributes.position.count; i++) col.set([c.r, c.g, c.b], i * 3);
-    gg.setAttribute('color', new THREE.BufferAttribute(col, 3)); propGeos.push(gg);
+  const propAdd = (g, color) => { // zachowujemy indeksy i normalne = gładkie bryły
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const c = C(color), col = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < g.attributes.position.count; i++) col.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); propGeos.push(g);
   };
-  const AWN = [0xe85d3d, 0x1f9e8a, 0xf2a81d, 0x2c7fbf, 0xe86a92, 0x5da244];
-  const FLOWERS = [0xff5a7a, 0xffc83d, 0xff8a3d, 0xc77dff, 0xffffff];
+  const AWN = [0xb84a3c, 0x2e7d6b, 0xd1922e, 0x3d6e96, 0xa85a72, 0x5d8a44]; // markizy lokali: kolorowe, stonowane
+  const FLOWERS = [0xd95a72, 0xe8b83d, 0xe07a3d, 0xa87ab8, 0xffffff];
   let signIdx = 0;
 
   for (const s of MAP.signs) {
@@ -586,10 +585,10 @@ export function buildDetails(scene, MAP) {
         boxAt(0.95, 0.55, 0.55, 0xb85c38, lx, 0.28, 0.62);
         for (let b = 0; b < 3; b++) {
           const [wx, wz] = at(lx - 0.28 + b * 0.28, 0.62);
-          const blob = new THREE.IcosahedronGeometry(0.3, 0); blob.scale(1, 0.75, 1); blob.translate(wx, 0.72, wz);
-          propAdd(blob, b % 2 ? 0x3fbf4f : 0x2fae4f);
+          const blob = new THREE.SphereGeometry(0.3, 14, 10); blob.scale(1, 0.75, 1); blob.translate(wx, 0.72, wz);
+          propAdd(blob, b % 2 ? 0x5d9a4a : 0x4c8a42);
           if (!window.__LITE) for (let f = 0; f < 3; f++) {
-            const fl = new THREE.IcosahedronGeometry(0.07, 0);
+            const fl = new THREE.SphereGeometry(0.07, 10, 8);
             fl.translate(wx + Math.sin(si * 7 + b * 3 + f * 2.1) * 0.2, 0.88 + (f % 2) * 0.08, wz + Math.cos(si * 5 + f * 1.7) * 0.18);
             propAdd(fl, FLOWERS[(si + b + f) % FLOWERS.length]);
           }
@@ -604,18 +603,24 @@ export function buildDetails(scene, MAP) {
         const [wx, wz] = at(bx, 2.35);
         const rr = nearestRoad(wx, wz, 0, 14);
         if (rr && rr.d < rr.w / 2 + 1.1) continue;
-        const post = new THREE.CylinderGeometry(0.09, 0.11, 0.85, 8); post.translate(wx, 0.43, wz); propAdd(post, 0x274156);
-        const band = new THREE.CylinderGeometry(0.1, 0.1, 0.16, 8); band.translate(wx, 0.68, wz); propAdd(band, 0xffffff);
+        const post = new THREE.CylinderGeometry(0.09, 0.11, 0.85, 14); post.translate(wx, 0.43, wz); propAdd(post, 0x274156);
+        const band = new THREE.CylinderGeometry(0.1, 0.1, 0.16, 14); band.translate(wx, 0.68, wz); propAdd(band, 0xffffff);
       }
     }
   }
   if (propGeos.length) {
-    const pos = [], nor = [], col = [];
-    for (const g of propGeos) { pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); col.push(...g.attributes.color.array); }
+    const pos = [], nor = [], col = [], idx = [];
+    for (const g of propGeos) {
+      const base = pos.length / 3;
+      pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); col.push(...g.attributes.color.array);
+      if (g.index) for (const i of g.index.array) idx.push(i + base);
+      else for (let i = 0; i < g.attributes.position.count; i++) idx.push(i + base);
+    }
     const pg = new THREE.BufferGeometry();
     pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     pg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     pg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    pg.setIndex(idx);
     scene.add(new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   }
 
@@ -682,8 +687,8 @@ function buildPlaygroundToys(scene, MAP) {
     },
     spring(col) { // bujak na sprężynie
       post(0.1, 0.5, DARK, 0, 0.25, 0);
-      const b = new THREE.SphereGeometry(0.45, 8, 6); b.scale(1.3, 0.8, 0.7); put(b, col, 0, 0.75, 0);
-      const h = new THREE.SphereGeometry(0.25, 8, 6); put(h, col, 0.55, 1.1, 0);
+      const b = new THREE.SphereGeometry(0.45, 16, 12); b.scale(1.3, 0.8, 0.7); put(b, col, 0, 0.75, 0);
+      const h = new THREE.SphereGeometry(0.25, 16, 12); put(h, col, 0.55, 1.1, 0);
       post(0.03, 0.5, DARK, 0.45, 1.05, 0, Math.PI / 2);
       footprint(0.7, 0.4);
     },

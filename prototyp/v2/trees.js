@@ -46,34 +46,41 @@ function kindGeometry(kind) {
   const crownBottom = Math.min(...blobs.map((b) => b[1] - b[4]));
   // Wyraźny brązowy pień od ziemi aż w głąb korony + dwa krótkie konary.
   const trunkH = crownBottom + 0.18;
-  const trunk = new THREE.CylinderGeometry(0.026, 0.04, trunkH, 7, 1, true);
+  const trunk = new THREE.CylinderGeometry(0.026, 0.04, trunkH, 12, 1, true);
   trunk.translate(0, trunkH / 2, 0);
-  const bark = new THREE.Color(kind.bark ?? 0x8a5a33);
+  const bark = new THREE.Color(kind.bark ?? 0x7a5a3d);
   parts.push([trunk, () => bark]);
   for (const s of [-1, 1]) {
-    const br = new THREE.CylinderGeometry(0.008, 0.014, 0.2, 5);
+    const br = new THREE.CylinderGeometry(0.008, 0.014, 0.2, 8);
     br.translate(0, 0.1, 0);
     br.rotateZ(s * 0.65);
     br.translate(0, Math.max(0.3, crownBottom - 0.04), 0);
     parts.push([br, () => bark]);
   }
   blobs.forEach(([x, y, z, sx, sy, sz], bi) => {
-    const g = new THREE.IcosahedronGeometry(1, conifer ? 0 : 1);
+    // gładka kula zamiast fasetowanego dwudziestościanu (uwaga Emila: wygładzenie jak w prototypie)
+    const g = new THREE.SphereGeometry(1, 18, 14);
     g.scale(sx, sy, sz);
     g.translate(x, y, z);
-    const [h, s, l] = kind.hsl, jit = (rand(bi, 3) - 0.5) * 0.06;
-    parts.push([g, (py) => col.setHSL(h + jit * 0.3, Math.min(0.92, s + 0.28), Math.min(0.66, l * (0.82 + 0.5 * Math.max(0, (py - (y - sy)) / (2 * sy))) + jit + 0.07))]);
+    const [h, s, l] = kind.hsl, jit = (rand(bi, 3) - 0.5) * 0.05;
+    parts.push([g, (py) => col.setHSL(h + jit * 0.3, Math.min(0.72, s + 0.14), Math.min(0.58, l * (0.86 + 0.38 * Math.max(0, (py - (y - sy)) / (2 * sy))) + jit + 0.03))]);
   });
-  // scalenie z kolorami wierzchołków (płaskie cieniowanie = "niskopoligonowy" styl)
-  const pos = [], colors = [];
+  // scalenie z zachowaniem indeksów i normalnych = gładkie cieniowanie (smooth normals)
+  const pos = [], nor = [], colors = [], idx = [];
   for (const [g0, cf] of parts) {
-    const g = g0.toNonIndexed(), p = g.attributes.position.array;
-    for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); const c = cf(p[i + 1]); colors.push(c.r, c.g, c.b); }
+    const base = pos.length / 3, p = g0.attributes.position.array, n = g0.attributes.normal.array;
+    for (let i = 0; i < p.length; i += 3) {
+      pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]);
+      const c = cf(p[i + 1]); colors.push(c.r, c.g, c.b);
+    }
+    const gi = g0.index.array;
+    for (let i = 0; i < gi.length; i++) idx.push(gi[i] + base);
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  out.computeVertexNormals();
+  out.setIndex(idx);
   const radius = Math.max(...blobs.map((b) => Math.hypot(b[0], b[2]) + Math.max(b[3], b[5])));
   return { geo: out, radius };
 }
@@ -91,9 +98,9 @@ export function buildTrees(scene, trees, nearestRoad) {
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push([t[0], -t[1], i, t[3] === 1]);
   });
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x1f3a1a, transparent: true, opacity: 0.22, depthWrite: false });
-  const shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }); // gładkie cieniowanie koron
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x1f3a1a, transparent: true, opacity: 0.16, depthWrite: false });
+  const shadowGeo = new THREE.CircleGeometry(1, 28); shadowGeo.rotateX(-Math.PI / 2);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const tint = new THREE.Color();
   let total = 0;
