@@ -1,7 +1,7 @@
 // Słoneczne niebo: kopuła z gradientem i słońcem + kilkanaście niskopoligonowych chmur dryfujących z wiatrem.
 import * as THREE from './lib/three.module.min.js';
 
-export const SKY = { zenith: 0x4db2f0, horizon: 0xd9f2fd, sun: 0xffe9a8 }; // paleta prototypu: soczysty błękit + ciepły horyzont
+export const SKY = { zenith: 0x7ecbf2, horizon: 0xcdeffd, sun: 0xffd94d }; // niebo prototypu
 
 export function buildSky(scene, sunDir) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1300, 32, 16), new THREE.ShaderMaterial({
@@ -25,7 +25,7 @@ export function buildSky(scene, sunDir) {
   scene.add(dome);
 
   // chmury: skupiska spłaszczonych kul, białe z jasnoniebieskim cieniem od spodu
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xb9cfe0, flatShading: true, fog: false }); // jasne, puszyste chmury
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }); // białe kreskówkowe chmury prototypu
   const clouds = [];
   const R = (i, k) => { const x = Math.sin(i * 91.7 + k * 13.3) * 43758.5453; return x - Math.floor(x); };
   for (let i = 0; i < 18; i++) {

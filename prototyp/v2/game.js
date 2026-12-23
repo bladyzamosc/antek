@@ -59,20 +59,19 @@ const LITE = (isTouch || new URLSearchParams(location.search).has('lite')) && !n
 const renderer = new THREE.WebGLRenderer({ antialias: !LITE, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NeutralToneMapping; // v2: lepszy kontrast bez przyciemniania pasteli
-renderer.toneMappingExposure = 1.12; // cieplej i jaśniej, jak w prototypie
+renderer.toneMapping = THREE.NoToneMapping; // płaskie, nasycone kolory jak w prototypie (bez filmowej korekcji)
 renderer.setSize(innerWidth, innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY.horizon);
-scene.fog = LITE ? new THREE.Fog(SKY.horizon, 90, 240) : new THREE.Fog(SKY.horizon, 160, 420); // mgiełka chowa granicę rysowania
+scene.fog = new THREE.Fog(0xaadcf5, LITE ? 110 : 190, LITE ? 280 : 420); // jasna błękitna mgła prototypu
 if (LITE) setViewScale(0.55);
 window.__LITE = LITE; // trees.js: bez cieni pod drzewami
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 1, 3000);
-scene.add(new THREE.HemisphereLight(0xcfeaff, 0x7fae5a, 1.65)); // błękit z góry, soczysta zieleń od dołu
-const sun = new THREE.DirectionalLight(0xffe3b3, 2.7); // ciepłe słońce prototypu
-const fill = new THREE.DirectionalLight(0xbfe0ff, 0.5); fill.position.set(140, 90, -120); scene.add(fill); // miękkie doświetlenie cieni
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 3000);
+scene.add(new THREE.HemisphereLight(0xcfeaff, 0x9aa87a, 1.3)); // jak w prototypie
+const sun = new THREE.DirectionalLight(0xfff2d0, 1.75);
+const fill = new THREE.DirectionalLight(0xbfe0ff, 0.35); fill.position.set(140, 90, -120); scene.add(fill); // miękkie doświetlenie cieni
 sun.position.set(-160, 200, 120);
 scene.add(sun);
 const sky = buildSky(scene, sun.position);
@@ -97,8 +96,9 @@ class Batch {
     }
     g.dispose();
   }
-  tri(a, b, c, y, col) { // płaski trójkąt (x,z) skierowany w górę
-    for (const p of [a, c, b]) { this.pos.push(p[0], y, p[1]); this.nor.push(0, 1, 0); this.col.push(col.r, col.g, col.b); }
+  tri(a, b, c, y, col) { // płaski trójkąt (x,z) skierowany w górę (kolejność wierzchołków zawsze CCW z góry)
+    const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (const p of area > 0 ? [a, c, b] : [a, b, c]) { this.pos.push(p[0], y, p[1]); this.nor.push(0, 1, 0); this.col.push(col.r, col.g, col.b); }
   }
   mesh(material, tile) { // tile [m] = współrzędne tekstury z położenia w świecie (powtarzalna tekstura nawierzchni)
     const g = new THREE.BufferGeometry();
@@ -134,6 +134,21 @@ function ribbon(batch, pts, w, y, col, caps) {
   for (const i of capIdx) disc(batch, P[i], half, y, col);
 }
 
+// pas przesunięty względem osi ulicy (droga rowerowa i chodnik po obu stronach jezdni, jak w prototypie)
+function offsetRibbon(batch, pts, off, w, y, col) {
+  const P = pts.map(W), L = [], R = [];
+  for (let i = 0; i < P.length; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+    let dx = b[0] - a[0], dz = b[1] - a[1]; const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
+    const nx = -dz, nz = dx;
+    L.push([P[i][0] + nx * (off - w / 2), P[i][1] + nz * (off - w / 2)]);
+    R.push([P[i][0] + nx * (off + w / 2), P[i][1] + nz * (off + w / 2)]);
+  }
+  for (let i = 0; i < P.length - 1; i++) {
+    if (off < 0) { batch.tri(L[i], R[i], R[i + 1], y, col); batch.tri(L[i], R[i + 1], L[i + 1], y, col); }
+    else { batch.tri(R[i], L[i], L[i + 1], y, col); batch.tri(R[i], L[i + 1], R[i + 1], y, col); } // przód trójkąta w górę po obu stronach
+  }
+}
 function disc(batch, c, r, y, col, seg = 12) {
   for (let i = 0; i < seg; i++) {
     const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
@@ -198,22 +213,21 @@ const TEX = {
 };
 const texMat = (map) => new THREE.MeshLambertMaterial({ vertexColors: true, map, side: THREE.DoubleSide });
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x79b85c, map: TEX.grass }));
-TEX.grassGround = TEX.grass.clone(); ground.material.map = TEX.grassGround; TEX.grassGround.repeat.set(500, 500);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x93d977 })); // płaska soczysta zieleń prototypu
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
 // [kolor, wysokość, tekstura]; kolory stonowane (zdjęcia ulic), tekstura dodaje fakturę
-const AREA_STYLE = {
-  rail: [0xc0ab90, 0.03], dirt: [0xcbb086, 0.03, 'grass'], grass: [0x7fbf5f, 0.05, 'grass'], flower: [0xf2a7c3, 0.07, 'grass'],
-  wood: [0x5da653, 0.07, 'grass'], sand: [0xf2ddaa, 0.07], playground: [0xf2c14e, 0.09], pitch: [0x4fbf72, 0.09],
-  water: [0x4fb3e8, 0.09], parking: [0x7d8794, 0.205, 'asphalt'],
+const AREA_STYLE = { // płaskie kolory prototypu, bez tekstur
+  rail: [0xc0ab90, 0.03], dirt: [0xd9c9a3, 0.03], grass: [0x93d977, 0.05], flower: [0xf2a7c3, 0.07],
+  wood: [0x6fbf5e, 0.07], sand: [0xf2ddaa, 0.07], playground: [0xf2c14e, 0.09], pitch: [0x5ecb6e, 0.09],
+  water: [0x4fb3e8, 0.09], parking: [0x8b98a5, 0.205],
 };
 {
   const plain = new Batch(), grassB = new Batch(), asphaltB = new Batch(), paversB = new Batch();
   const byTex = { grass: grassB, asphalt: asphaltB };
   for (const a of MAP.areas) {
-    const [hex, y, tex] = AREA_STYLE[a.k] || [0x7fbf5f, 0.05, 'grass'];
+    const [hex, y, tex] = AREA_STYLE[a.k] || [0x93d977, 0.05];
     const col = C(hex);
     const shape = new THREE.Shape(a.p.map((p) => new THREE.Vector2(p[0], p[1])));
     const g = new THREE.ShapeGeometry(shape);
@@ -222,11 +236,20 @@ const AREA_STYLE = {
     (byTex[tex] || plain).addGeometry(g, () => col);
   }
   // nawierzchnie: chodnik = szara kostka, droga rowerowa = czerwony asfalt (jak w Warszawie), alejki = żwir, schody = beton
-  const PATH = { f: [2.4, 0xe6ddca, 0.15, paversB], c: [2.0, 0xc94f42, 0.16, asphaltB], p: [1.8, 0xe8d9b0, 0.14, asphaltB], s: [2.2, 0xe0d8c8, 0.15, paversB] }; // kremowe chodniki, czerwona droga rowerowa
+  const PATH = { f: [2.6, 0xcfd9e2, 0.15, plain], c: [2.2, 0xc94f42, 0.16, plain], p: [2.0, 0xe8d9b0, 0.14, plain], s: [2.4, 0xd7dee5, 0.15, plain] }; // jasnoszare chodniki, czerwona droga rowerowa
   for (const p of MAP.paths) { const [w, hex, y, b] = PATH[p.k] || PATH.f; ribbon(b, p.p, w, y, C(hex)); }
   for (const p of MAP.rails) ribbon(plain, p, 3, 0.17, C(0x9a8874));
-  for (const r of MAP.roads) if (!r.bridge) ribbon(asphaltB, r.p, r.w, 0.2, C(r.w >= 9 ? 0x4c565f : 0x55606b), 'all');
-  scene.add(plain.mesh(flatMat), grassB.mesh(texMat(TEX.grass), 8), asphaltB.mesh(texMat(TEX.asphalt), 6), paversB.mesh(texMat(TEX.pavers), 1.6));
+  for (const r of MAP.roads) {
+    if (r.bridge) continue;
+    if (r.w >= 6) { // czerwone drogi rowerowe i jasne chodniki po obu stronach jezdni (znak rozpoznawczy prototypu)
+      for (const sd of [-1, 1]) {
+        offsetRibbon(plain, r.p, sd * (r.w / 2 + 2.9), 2.6, 0.17, C(0xd7dee5));
+        offsetRibbon(plain, r.p, sd * (r.w / 2 + 0.85), 1.7, 0.185, C(0xd94f3d));
+      }
+    }
+    ribbon(plain, r.p, r.w, 0.2, C(0x3f464e), 'all'); // ciemny płaski asfalt prototypu
+  }
+  scene.add(plain.mesh(flatMat)); // wszystko płaskie, bez tekstur nawierzchni
 }
 
 await step('Stawiam bloki…');
@@ -513,14 +536,29 @@ const bump = () => tone([90], 0.15, 'sine', 0.4);
 
 // ---------- sterowanie ----------
 const keys = {};
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'Space') horn(); });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
 const touch = { L: false, R: false, G: false, B: false };
-for (const [id, k] of [['bL', 'L'], ['bR', 'R'], ['bG', 'G'], ['bB', 'B']]) {
-  const el = document.getElementById(id);
-  const on = (v) => (e) => { e.preventDefault(); touch[k] = v; el.classList.toggle('on', v); };
-  el.addEventListener('pointerdown', on(true));
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, on(false));
+const CTL = [['bL', 'L'], ['bR', 'R'], ['bG', 'G'], ['bB', 'B']];
+const syncCtl = () => { // wyraźny stan wciśnięcia także przy klawiaturze, jak w prototypie
+  const kb = { L: keys.ArrowLeft || keys.KeyA, R: keys.ArrowRight || keys.KeyD, G: keys.ArrowUp || keys.KeyW, B: keys.ArrowDown || keys.KeyS };
+  for (const [id, k] of CTL) document.getElementById(id).classList.toggle('on', !!(touch[k] || kb[k]));
+};
+addEventListener('keydown', (e) => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if ((e.code === 'Space' || e.code === 'KeyH') && !e.repeat) horn();
+  syncCtl();
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; syncCtl(); });
+// multitouch jak w prototypie: każdy przycisk łapie swój pointer (capture), palec może się przesuwać
+for (const [id, k] of CTL) {
+  const el = document.getElementById(id), pointers = new Set();
+  const set = () => { touch[k] = pointers.size > 0; syncCtl(); };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); pointers.add(e.pointerId); try { el.setPointerCapture(e.pointerId); } catch (err) {} set(); });
+  const off = (e) => { pointers.delete(e.pointerId); set(); };
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('lostpointercapture', off);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 document.getElementById('bH').addEventListener('pointerdown', (e) => { e.preventDefault(); horn(); });
 document.getElementById('bM').addEventListener('pointerdown', (e) => { e.preventDefault(); showMenu(); });
@@ -551,39 +589,68 @@ const COLORS = [
   { name: 'Czerwony', hex: 0xc0262d }, { name: 'Niebieski', hex: 0x2c6fbb }, { name: 'Oliwkowy', hex: 0x6b6b3a },
 ];
 const menu = document.getElementById('menu'), carsEl = document.getElementById('cars'), titleEl = document.getElementById('menuTitle');
-const colorStep = document.getElementById('colorStep'), previewEl = document.getElementById('preview'), swatchesEl = document.getElementById('swatches');
-let menuStep = 'car', menuSel = 0, colorSel = 0, playing = false, started = false, car = null;
+const swatchesEl = document.getElementById('swatches'), colorLabel = document.getElementById('colorLabel');
+let menuSel = 0, colorSel = 0, playing = false, started = false, car = null;
+// kreskówkowe sylwetki aut z boku, jak w prototypie, ale charakterystyczne dla modelu
+function carSideSVG(c) {
+  const fill = '#' + c.color.toString(16).padStart(6, '0'), ink = '#17324f', glass = '#9fd4ec';
+  const wheel = (x) => `<circle cx="${x}" cy="86" r="17" fill="${ink}"/><circle cx="${x}" cy="86" r="8" fill="#fff"/>`;
+  const shadow = '<ellipse cx="110" cy="104" rx="88" ry="7" fill="rgba(23,50,79,.16)"/>';
+  const body = {
+    cupra: `<path d="M14 78 Q12 62 30 57 L62 51 Q80 24 106 21 L146 21 Q168 23 180 42 L196 55 Q208 59 207 72 L206 80 Q205 86 198 86 L188 86 A18 18 0 0 0 152 86 L76 86 A18 18 0 0 0 40 86 L22 86 Q14 86 14 78Z" fill="${fill}" stroke="${ink}" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M70 50 L94 27 L112 26 L112 50Z M120 26 L144 26 Q160 28 170 43 L176 50 L120 50Z" fill="${glass}" stroke="${ink}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M20 66 L44 63" stroke="#ffd94d" stroke-width="6" stroke-linecap="round"/><path d="M30 74 L196 74" stroke="#b87333" stroke-width="3"/>
+      <path d="M186 60 L203 64" stroke="#e63b2e" stroke-width="5" stroke-linecap="round"/>${wheel(58)}${wheel(170)}`,
+    audi: `<path d="M16 78 Q14 62 34 57 L64 52 Q82 26 108 23 L148 23 Q170 25 182 44 L196 56 Q207 60 206 73 L205 80 Q204 86 197 86 L188 86 A18 18 0 0 0 152 86 L76 86 A18 18 0 0 0 40 86 L24 86 Q16 86 16 78Z" fill="${fill}" stroke="${ink}" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M72 51 L96 29 L113 28 L113 51Z M121 28 L146 28 Q162 30 172 45 L178 51 L121 51Z" fill="${glass}" stroke="${ink}" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="17" y="62" width="10" height="14" rx="3" fill="#d7dee5" stroke="${ink}" stroke-width="3"/>
+      <circle cx="34" cy="69" r="3" fill="none" stroke="#d7dee5" stroke-width="2"/><circle cx="41" cy="69" r="3" fill="none" stroke="#d7dee5" stroke-width="2"/>
+      <path d="M188 62 L203 65" stroke="#e63b2e" stroke-width="5" stroke-linecap="round"/>${wheel(58)}${wheel(170)}`,
+    skoda: `<path d="M14 76 Q16 60 38 55 L70 50 Q88 23 114 20 L150 21 Q172 24 184 43 L198 56 Q208 61 207 73 L206 80 Q205 86 198 86 L188 86 A18 18 0 0 0 152 86 L76 86 A18 18 0 0 0 40 86 L22 86 Q14 84 14 76Z" fill="${fill}" stroke="${ink}" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M78 49 L102 26 L117 25 L117 49Z M125 25 L148 26 Q164 28 174 43 L180 49 L125 49Z" fill="${glass}" stroke="${ink}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M20 62 L46 59" stroke="#bfe6f7" stroke-width="6" stroke-linecap="round"/>
+      <path d="M112 56 L100 72 L110 72 L102 84 L124 66 L113 66 L122 56Z" fill="#ffc93c" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>${wheel(58)}${wheel(170)}`,
+    mini: `<path d="M34 78 Q30 62 46 57 L62 54 L74 34 Q77 27 86 27 L140 27 Q150 27 156 36 L168 52 L188 57 Q202 61 201 74 L200 80 Q199 86 192 86 L184 86 A18 18 0 0 0 148 86 L84 86 A18 18 0 0 0 48 86 L42 86 Q35 86 34 78Z" fill="${fill}" stroke="${ink}" stroke-width="5" stroke-linejoin="round"/>
+      <rect x="72" y="20" width="82" height="10" rx="5" fill="#fff" stroke="${ink}" stroke-width="4"/>
+      <path d="M82 52 L92 35 L112 34 L112 52Z M119 34 L140 34 Q148 35 154 44 L160 52 L119 52Z" fill="${glass}" stroke="${ink}" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="44" cy="62" r="8" fill="#fff3b0" stroke="${ink}" stroke-width="4"/>
+      <path d="M186 60 L199 64" stroke="#fff" stroke-width="5" stroke-linecap="round"/>${wheel(66)}${wheel(166)}`,
+  }[c.brand];
+  return `<svg viewBox="0 0 220 112" role="img" aria-label="${c.name}">${shadow}${body}</svg>`;
+}
+function renderCarCards() {
+  [...carsEl.children].forEach((el, i) => { el.querySelector('.thumb').innerHTML = carSideSVG(CARS[i]); el.classList.toggle('sel', i === menuSel); });
+}
 CARS.forEach((c, i) => {
   const b = document.createElement('div');
   b.className = 'car-btn sticker press'; b.tabIndex = 0;
-  b.innerHTML = `<img class="thumb" src="${carThumbnail(c)}" alt=""><b>${c.title || (c.owner === 'Nasza' ? 'Tata' : c.owner)}</b><small>${c.name}</small>`;
-  b.addEventListener('click', () => { menuSel = i; openColors(); });
+  b.innerHTML = `<div class="thumb"></div><b>${c.title}</b><small>${c.name}</small>`;
+  b.addEventListener('click', () => selectCar(i));
   carsEl.appendChild(b);
 });
 COLORS.forEach((c, i) => {
   const d = document.createElement('div');
   d.className = 'swatch'; d.title = c.name; d.tabIndex = 0;
   d.style.background = '#' + c.hex.toString(16).padStart(6, '0');
-  d.addEventListener('click', () => { colorSel = i; updatePreview(); hop(previewEl); });
+  d.addEventListener('click', () => { colorSel = i; applyColor(); hop(d); });
   swatchesEl.appendChild(d);
 });
 document.getElementById('goBtn').addEventListener('click', () => startGame());
-document.getElementById('backBtn').addEventListener('click', () => showMenu());
-function highlightMenu() { [...carsEl.children].forEach((el, i) => el.classList.toggle('sel', i === menuSel)); }
-function openColors() {
-  menuStep = 'color';
-  const cur = COLORS.findIndex((c) => c.hex === CARS[menuSel].color);
+function selectCar(i) {
+  menuSel = i;
+  const cur = COLORS.findIndex((c) => c.hex === CARS[i].color);
   colorSel = cur >= 0 ? cur : 0;
-  carsEl.style.display = 'none'; colorStep.style.display = 'flex';
-  titleEl.textContent = 'Jaki kolor?';
-  updatePreview();
+  applyColor();
 }
-function updatePreview() {
+function applyColor() {
   CARS[menuSel].color = COLORS[colorSel].hex;
-  previewEl.src = carThumbnail(CARS[menuSel], 640, 360);
+  colorLabel.textContent = 'Kolor auta: ' + COLORS[colorSel].name.toLowerCase();
   [...swatchesEl.children].forEach((el, i) => el.classList.toggle('sel', i === colorSel));
-  carsEl.children[menuSel].querySelector('img').src = carThumbnail(CARS[menuSel]);
+  renderCarCards();
 }
+function highlightMenu() { renderCarCards(); }
+function openColors() { selectCar(menuSel); } // zgodność z parametrem testowym ?pick
+selectCar(0);
 highlightMenu();
 document.body.classList.remove('loading');
 dealIn([...carsEl.children]);
@@ -608,8 +675,7 @@ function startGame() {
   else showBanner(CARS[i].title ? `Jedziemy: ${CARS[i].title}! 🚗` : `Jedziemy autem ${CARS[i].owner === 'Nasza' ? 'taty' : CARS[i].owner}! 🚗`);
 }
 function showMenu() {
-  menuStep = 'car'; carsEl.style.display = 'flex'; colorStep.style.display = 'none';
-  titleEl.textContent = 'Którym autem jedziemy?'; highlightMenu(); dealIn([...carsEl.children]);
+  highlightMenu(); dealIn([...carsEl.children]);
   menu.style.display = 'flex'; document.body.classList.remove('playing'); playing = false;
 }
 
@@ -618,14 +684,10 @@ function menuPad() {
   for (const pad of navigator.getGamepads ? navigator.getGamepads() : []) {
     if (!pad) continue;
     const now = { l: pad.buttons[14]?.pressed || pad.axes[0] < -0.5, r: pad.buttons[15]?.pressed || pad.axes[0] > 0.5, a: pad.buttons[0]?.pressed, b: pad.buttons[1]?.pressed };
-    const step = (d) => {
-      if (menuStep === 'car') { menuSel = (menuSel + CARS.length + d) % CARS.length; highlightMenu(); }
-      else { colorSel = (colorSel + COLORS.length + d) % COLORS.length; updatePreview(); hop(previewEl); }
-    };
+    const step = (d) => selectCar((menuSel + CARS.length + d) % CARS.length);
     if (now.l && !padPrev.l) step(-1);
     if (now.r && !padPrev.r) step(1);
-    if (now.a && !padPrev.a) (menuStep === 'car' ? openColors() : startGame());
-    if (now.b && !padPrev.b && menuStep === 'color') showMenu();
+    if (now.a && !padPrev.a) startGame();
     padPrev = now;
   }
 }
@@ -638,14 +700,14 @@ function showBanner(txt) { bannerEl.textContent = txt; bannerEl.classList.add('s
 const mm = document.getElementById('minimap'), mg = mm.getContext('2d');
 const MM_SCALE = 0.2; // px na metr przy powiększeniu minimapy
 function drawMinimap() {
-  const g = mg; g.fillStyle = '#e8e3d3'; g.fillRect(0, 0, 360, 260);
+  const g = mg; g.fillStyle = '#eaf6e9'; g.fillRect(0, 0, 360, 260);
   g.save(); g.translate(180, 130); g.rotate(state.heading + Math.PI); g.scale(MM_SCALE * 2.2, MM_SCALE * 2.2); g.translate(-state.x, -state.z);
-  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#7d828a';
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#ffffff';
   for (const r of MAP.roads) {
     g.lineWidth = r.w; g.beginPath();
     r.p.forEach((p, i) => { const [x, z] = W(p); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.stroke();
   }
-  g.fillStyle = '#c9b8a3';
+  g.fillStyle = '#d9d4c7';
   for (const b of MAP.buildings) { g.beginPath(); b.p.forEach((p, i) => { const [x, z] = W(p); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill(); }
   for (const p of pois) { g.fillStyle = p.done ? '#bbb' : LOKALNI ? '#ff6b57' : POI_STYLE[p.c][1]; g.beginPath(); g.arc(p.x, p.z, 7, 0, 7); g.fill(); }
   if (!LOKALNI) { g.fillStyle = '#ff9800'; g.fillRect(homeCenter.x - 9, homeCenter.z - 9, 18, 18); }
@@ -748,7 +810,7 @@ const ROAD_Y = 0.21;
 const BOUNDS = (() => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const r of MAP.roads) for (const [e, n] of r.p) { x0 = Math.min(x0, e); x1 = Math.max(x1, e); z0 = Math.min(z0, -n); z1 = Math.max(z1, -n); }
   return { x0: x0 + 10, x1: x1 - 10, z0: z0 + 10, z1: z1 - 10 }; })();
-const MAX_FWD = 80 / 3.6, MAX_REV = 5; // m/s - ograniczenie 80 km/h
+const MAX_FWD = 17, MAX_REV = 6.5; // m/s - czucie jazdy prototypu (ok. 61 km/h, cofanie 23 km/h)
 const clock = new THREE.Clock();
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let camInit = false, mmT = 0;
@@ -806,20 +868,19 @@ function applyHitAnim(dt) {
 function update(dt) {
   const inp = missions.blocking ? { steer: 0, gas: 0 } : readInput();
   if (missions.blocking) state.speed *= 0.8;
-  // prędkość
-  if (inp.gas > 0) state.speed += (state.speed < 0 ? 12 : (state.speed < 8 ? 6.5 : 4.5)) * inp.gas * dt;
-  else if (inp.gas < 0) state.speed += (state.speed > 0 ? 14 : 3) * inp.gas * dt;
-  else state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), 3.5 * dt);
+  // prędkość jak w prototypie: płynny gaz, mocny STOP, potem cofanie, łagodny wybieg
+  if (inp.gas > 0) state.speed += 11.5 * inp.gas * dt;
+  else if (inp.gas < 0) state.speed += (state.speed > 0.6 ? 19 : 8.5) * inp.gas * dt;
+  else { state.speed -= state.speed * 0.55 * dt; if (Math.abs(state.speed) < 0.06) state.speed = 0; }
   state.speed = Math.max(-MAX_REV, Math.min(MAX_FWD, state.speed));
-  // skręt + ruch w podkrokach (max ~0,35 m), żeby przy dużej prędkości nie przeskakiwać przeszkód
-  state.steer += (inp.steer - state.steer) * Math.min(1, dt * 6);
-  const maxSteer = 0.55 - 0.37 * Math.min(1, Math.abs(state.speed) / MAX_FWD); // przy dużej prędkości łagodniej
+  // skręt jak w prototypie: wygładzany, proporcjonalny do prędkości, wybaczający przy wolnej jeździe
+  state.steer += (inp.steer - state.steer) * Math.min(1, dt * 7);
   const blocked = (x, z, h) => hitAtCar(x, z, h, state.onBridge) || x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1;
   const steps = Math.max(1, Math.ceil(Math.abs(state.speed * dt) / 0.35));
   const sdt = dt / steps;
   let crashKind = null, crashSpeed = 0, crashDir = 1;
   for (let i = 0; i < steps; i++) {
-    const yaw = (state.speed * Math.tan(state.steer * maxSteer)) / 2.9;
+    const yaw = Math.abs(state.speed) > 0.25 ? state.steer * 1.55 * Math.min(1, Math.abs(state.speed) / 6) * Math.sign(state.speed) : 0;
     const nh = state.heading + yaw * sdt;
     const nx = state.x + Math.sin(nh) * state.speed * sdt;
     const nz = state.z + Math.cos(nh) * state.speed * sdt;
@@ -872,13 +933,12 @@ function update(dt) {
   speedEl.textContent = Math.round(Math.abs(state.speed) * 3.6);
 
   // kamera za autem
-  const camDist = 9 + Math.abs(state.speed) * 0.2;
-  const desired = new THREE.Vector3(state.x - Math.sin(state.heading) * camDist, 4.2 + state.elev + Math.abs(state.speed) * 0.05, state.z - Math.cos(state.heading) * camDist);
-  const fov = 60 + Math.abs(state.speed) * 0.6;
-  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
-  const look = new THREE.Vector3(state.x + Math.sin(state.heading) * 5, 1.2 + state.elev, state.z + Math.cos(state.heading) * 5);
+  const portrait = innerHeight > innerWidth;
+  const camDist = portrait ? 17.5 : 15.5, camH = portrait ? 10.5 : 8.6; // kamera prototypu
+  const desired = new THREE.Vector3(state.x - Math.sin(state.heading) * camDist, camH + state.elev, state.z - Math.cos(state.heading) * camDist);
+  const look = new THREE.Vector3(state.x + Math.sin(state.heading) * 7, 1.6 + state.elev, state.z + Math.cos(state.heading) * 7);
   if (!camInit) { camPos.copy(desired); camLook.copy(look); camInit = true; }
-  const k = 1 - Math.exp(-dt * 5);
+  const k = Math.min(1, dt * 3.4);
   camPos.lerp(desired, k); camLook.lerp(look, k);
   camera.position.copy(camPos); camera.lookAt(camLook);
   applyHitAnim(dt);

@@ -18,7 +18,7 @@ const KINDS = {
   10: { name: 'klon srebrzysty', H: 14, hsl: [0.22, 0.4, 0.46], blobs: [[0, .62, 0, .3, .26, .3], [.22, .7, .08, .18, .18, .18], [-.2, .55, -.1, .18, .16, .18], [.05, .82, -.05, .16, .12, .16]] },
   11: { name: 'kasztanowiec', H: 15, hsl: [0.3, 0.62, 0.35], blobs: [[0, .6, 0, .4, .32, .4], [0, .82, 0, .26, .16, .26], [.2, .55, .15, .18, .18, .18]] },
   12: { name: 'jabłoń purpurowa', H: 6, hsl: [0.97, 0.35, 0.32], blobs: [[0, .6, 0, .38, .3, .38], [.15, .72, 0, .22, .18, .22], [-.12, .7, .1, .22, .18, .22]] },
-  13: { name: 'duży krzew', H: 2.6, hsl: [0.29, 0.6, 0.38], trunk: 0.02, shrub: true, blobs: [[0, .45, 0, .75, .45, .7], [.55, .35, .2, .5, .35, .5], [-.5, .38, -.15, .55, .38, .5], [.1, .7, -.1, .45, .3, .45]] },
+  13: { name: 'duży krzew', H: 1.7, hsl: [0.29, 0.6, 0.38], trunk: 0.02, shrub: true, blobs: [[0, .45, 0, .75, .45, .7], [.55, .35, .2, .5, .35, .5], [-.5, .38, -.15, .55, .38, .5], [.1, .7, -.1, .45, .3, .45]] },
 };
 const COMMON = [0, 1, 2, 9, 10];
 
@@ -26,21 +26,43 @@ function rand(i, k) { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
 
 function kindGeometry(kind) {
   const parts = [], col = new THREE.Color();
-  const lowest = Math.min(...kind.blobs.map((b) => b[1] - b[4]));
-  const trunkH = kind.trunk ?? lowest + 0.12;
-  // pień zwężający się ku górze + 2 konary
-  const trunk = new THREE.CylinderGeometry(0.014, 0.024, trunkH, 5, 1, true); trunk.translate(0, trunkH / 2, 0);
-  const bark = new THREE.Color(kind.bark ?? 0x6b4a33);
+  const conifer = kind.name === 'świerk' || kind.name === 'żywotnik' || kind.name === 'topola';
+  // Korona w proporcjach prototypu: zwarta, okrągła kula (lub kilka kul) wysoko na pniu,
+  // a nie szeroki niski kopiec. Wymiary liczymy najpierw po przeskalowaniu brył,
+  // żeby dół korony dało się precyzyjnie unieść nad ziemię dla każdego gatunku.
+  const rawBlobs = conifer ? kind.blobs : kind.blobs.slice(0, 3);
+  const widthScale = kind.shrub ? 0.28 : 0.62;
+  const heightScale = kind.shrub ? 0.45 : conifer ? 0.9 : 0.78;
+  const offsetScale = kind.shrub ? 0.35 : 0.55;
+  let blobs = rawBlobs.map(([x, y, z, sx, sy, sz]) => [
+    x * offsetScale, y, z * offsetScale,
+    sx * widthScale, sy * heightScale, sz * widthScale,
+  ]);
+  // Dół korony: min. 38% wysokości drzewa (przy H>=6 m daje >=2,28 m),
+  // mały krzew zamieniamy w małe drzewko z dołem korony na 48% z ~5 m, czyli ok. 2,4 m.
+  const minBottom = kind.shrub ? 0.48 : 0.38;
+  const lift = Math.max(0, minBottom - Math.min(...blobs.map((b) => b[1] - b[4])));
+  if (lift > 0) blobs = blobs.map(([x, y, z, sx, sy, sz]) => [x, y + lift, z, sx, sy, sz]);
+  const crownBottom = Math.min(...blobs.map((b) => b[1] - b[4]));
+  // Wyraźny brązowy pień od ziemi aż w głąb korony + dwa krótkie konary.
+  const trunkH = crownBottom + 0.18;
+  const trunk = new THREE.CylinderGeometry(0.026, 0.04, trunkH, 7, 1, true);
+  trunk.translate(0, trunkH / 2, 0);
+  const bark = new THREE.Color(kind.bark ?? 0x8a5a33);
   parts.push([trunk, () => bark]);
-  if (false) for (const s of [-1, 1]) { // konary pod koroną - wyłączone (niewidoczne, kosztują wydajność)
-    const br = new THREE.CylinderGeometry(0.006, 0.01, 0.18, 5); br.translate(0, 0.09, 0); br.rotateZ(s * 0.6); br.translate(0, trunkH * 0.8, 0);
+  for (const s of [-1, 1]) {
+    const br = new THREE.CylinderGeometry(0.008, 0.014, 0.2, 5);
+    br.translate(0, 0.1, 0);
+    br.rotateZ(s * 0.65);
+    br.translate(0, Math.max(0.3, crownBottom - 0.04), 0);
     parts.push([br, () => bark]);
   }
-  // korona
-  kind.blobs.forEach(([x, y, z, sx, sy, sz], bi) => {
-    const g = new THREE.IcosahedronGeometry(1, 0); g.scale(sx * 1.18, sy * 1.08, sz * 1.18); // pełniejsze korony jak w prototypie g.translate(x, y, z);
+  blobs.forEach(([x, y, z, sx, sy, sz], bi) => {
+    const g = new THREE.IcosahedronGeometry(1, conifer ? 0 : 1);
+    g.scale(sx, sy, sz);
+    g.translate(x, y, z);
     const [h, s, l] = kind.hsl, jit = (rand(bi, 3) - 0.5) * 0.06;
-    parts.push([g, (py) => col.setHSL(h + jit * 0.3, s, Math.min(0.75, l * (0.72 + 0.6 * Math.max(0, (py - (y - sy)) / (2 * sy))) + jit))]);
+    parts.push([g, (py) => col.setHSL(h + jit * 0.3, Math.min(0.85, s + 0.18), Math.min(0.62, l * (0.8 + 0.45 * Math.max(0, (py - (y - sy)) / (2 * sy))) + jit + 0.04))]);
   });
   // scalenie z kolorami wierzchołków (płaskie cieniowanie = "niskopoligonowy" styl)
   const pos = [], colors = [];
@@ -52,7 +74,7 @@ function kindGeometry(kind) {
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   out.computeVertexNormals();
-  const radius = Math.max(...kind.blobs.map((b) => Math.hypot(b[0], b[2]) + Math.max(b[3], b[5])));
+  const radius = Math.max(...blobs.map((b) => Math.hypot(b[0], b[2]) + Math.max(b[3], b[5])));
   return { geo: out, radius };
 }
 
@@ -79,7 +101,12 @@ export function buildTrees(scene, trees, nearestRoad) {
     const kind = KINDS[k], { geo, radius } = kindGeometry(kind);
     const items = [], shadows = [];
     list.forEach(([x, z, i, young]) => {
-      const H = kind.H * (0.7 + rand(i, 2) * 0.55) * (young && !kind.shrub ? 0.45 : 1); // różnorodność; młode drzewa przyuliczne mniejsze
+      // Wysokości jak w prototypie (nie 12-22 m): korona ma być lizakiem nad chodnikiem,
+      // a jej dół (38% H, krzew 48% H) zawsze co najmniej ok. 2,3 m nad ziemią.
+      const H = kind.shrub
+        ? 4.8 + rand(i, 2) * 0.8
+        : Math.min(kind.name === 'topola' || kind.name === 'świerk' ? 11.5 : 9.5,
+            Math.max(6, kind.H * (0.75 + rand(i, 2) * 0.5) * (young ? 0.65 : 1)));
       TREE_POINTS.push([x, z, kind.shrub ? 0.9 : 0.35]);
       const sq = 0.9 + rand(i, 4) * 0.25;
       q.setFromAxisAngle(up, rand(i, 5) * Math.PI * 2);

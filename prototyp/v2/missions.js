@@ -452,17 +452,26 @@ export class Missions {
       this.el('voiceBtn').textContent = voiceOn ? '🔊' : '🔇';
       if (!voiceOn) speechSynthesis.cancel(); else speak('Lektor włączony');
     };
-    // znacznik celu (v2): węższy, delikatniejszy słup + pulsujący pierścień na ziemi + mniejsza strzałka nad autem
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 42, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
+    // znacznik celu jak w prototypie: żółta strzałka nad autem w białym pierścieniu + czerwona pinezka celu
+    this.beam = new THREE.Group();
+    const pinBall = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 16), new THREE.MeshBasicMaterial({ color: 0xe63b2e }));
+    pinBall.position.y = 9;
+    const pinTip = new THREE.Mesh(new THREE.ConeGeometry(1.5, 4.5, 20), new THREE.MeshBasicMaterial({ color: 0xe63b2e }));
+    pinTip.rotation.x = Math.PI; pinTip.position.y = 4.6;
+    const pinDot = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    pinDot.position.y = 9;
+    this.beam.add(pinBall, pinTip, pinDot);
     this.beam.visible = false; scene.add(this.beam);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.5, 40),
       new THREE.MeshBasicMaterial({ color: 0xffb400, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; scene.add(this.ring);
-    const shape = new THREE.Shape([[0, 1.6], [1.0, 0.2], [0.4, 0.2], [0.4, -1.2], [-0.4, -1.2], [-0.4, 0.2], [-1.0, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)));
-    const ag = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false }); ag.rotateX(Math.PI / 2);
-    this.arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xffb400 }));
-    this.arrow.scale.setScalar(0.62);
+    const shape = new THREE.Shape([[0, 1.7], [1.05, 0.25], [0.42, 0.25], [0.42, -1.25], [-0.42, -1.25], [-0.42, 0.25], [-1.05, 0.25]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const ag = new THREE.ExtrudeGeometry(shape, { depth: 0.45, bevelEnabled: false }); ag.rotateX(Math.PI / 2);
+    this.arrow = new THREE.Group();
+    const arrowMesh = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xffc93c }));
+    const arrowRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.22, 10, 36), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    arrowRing.rotation.x = Math.PI / 2; arrowRing.position.y = -0.55;
+    this.arrow.add(arrowMesh, arrowRing);
     this.arrow.visible = false; scene.add(this.arrow);
     this.pass = null;
   }
@@ -704,10 +713,10 @@ export class Missions {
     this.beam.visible = show; this.arrow.visible = show; this.ring.visible = show;
     if (!this.target) return;
     const dx = this.target.x - s.x, dz = this.target.z - s.z, d = Math.hypot(dx, dz);
-    this.beam.position.set(this.target.x, 21, this.target.z);
+    this.beam.position.set(this.target.x, Math.sin(t * 2.4) * 0.5, this.target.z); // pinezka podskakuje nad celem
     this.ring.position.set(this.target.x, 0.32, this.target.z);
     const rp = 1 + Math.sin(t * 3.2) * 0.13; this.ring.scale.set(rp, rp, 1);
-    this.arrow.position.set(s.x, 3.0 + Math.sin(t * 4) * 0.12, s.z);
+    this.arrow.position.set(s.x, 3.7 + Math.sin(t * 4) * 0.12, s.z);
     this.arrow.rotation.y = Math.atan2(dx, dz);
     if (this.blocking || !this.arrive) return;
     const nearBld = this.goal?.poly && polyDist(this.goal.poly, s.x, s.z) <= 18;
