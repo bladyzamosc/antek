@@ -378,20 +378,37 @@ function iconTexture(cat) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   return (texCache[cat] = t);
 }
-// znacznik Lokalni+: biała tabliczka, koralowy pierścień i plus, mała ikona kategorii
-const lokalniTexCache = {};
+// znacznik Lokalni+: prawdziwa ikona ze strony (medalion z domkami, słońcem i metką %)
+// na kremowym kole z koralowym pierścieniem; mała ikona kategorii w rogu
+const lokalniTexCache = {}, lokalniCanvases = [];
+let lokalniImg = null;
+function drawLokalniIcon(g, cat) {
+  g.clearRect(0, 0, 192, 192);
+  g.beginPath(); g.arc(96, 96, 88, 0, Math.PI * 2); g.fillStyle = '#faf6f0'; g.fill();
+  g.lineWidth = 10; g.strokeStyle = '#f06d51'; g.stroke();
+  if (lokalniImg && lokalniImg.complete && lokalniImg.naturalWidth) {
+    g.drawImage(lokalniImg, 26, 18, 140, 140); // ikona Lokalni+ (brand-mark ze strony)
+  } else { // fallback do czasu wczytania obrazka: koralowy plus
+    g.fillStyle = '#f06d51'; g.fillRect(84, 44, 24, 84); g.fillRect(54, 74, 84, 24);
+  }
+  g.beginPath(); g.arc(148, 148, 30, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  g.lineWidth = 5; g.strokeStyle = '#131720'; g.stroke();
+  g.font = '34px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText((POI_STYLE[cat] || ['📍'])[0], 148, 152);
+}
 function lokalniTexture(cat) {
   if (lokalniTexCache[cat]) return lokalniTexCache[cat];
-  const cv = document.createElement('canvas'); cv.width = cv.height = 160;
+  if (!lokalniImg && window.LOKALNI_ICON) {
+    lokalniImg = new Image();
+    lokalniImg.onload = () => { for (const c of lokalniCanvases) { drawLokalniIcon(c.g, c.cat); c.tex.needsUpdate = true; } };
+    lokalniImg.src = window.LOKALNI_ICON;
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = 192;
   const g = cv.getContext('2d');
-  g.beginPath(); g.arc(80, 80, 72, 0, Math.PI * 2); g.fillStyle = '#fffdf7'; g.fill();
-  g.lineWidth = 11; g.strokeStyle = '#ff6b57'; g.stroke();
-  g.fillStyle = '#ff6b57';
-  g.fillRect(68, 34, 24, 62); g.fillRect(49, 53, 62, 24); // koralowy plus
-  g.font = '44px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText((POI_STYLE[cat] || ['📍'])[0], 80, 122);
+  drawLokalniIcon(g, cat);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  lokalniCanvases.push({ g, cat, tex: t });
   return (lokalniTexCache[cat] = t);
 }
 // punkty OSM sklepów/przedszkoli leżą często wewnątrz budynków - przenosimy gwiazdkę na najbliższe miejsce,
@@ -671,7 +688,7 @@ function startGame() {
   menu.style.display = 'none';
   document.body.classList.add('playing');
   playing = true;
-  if (LOKALNI) showBanner(stamps >= 5 ? '🏅 Masz już odznakę „Odkrywca okolicy”! Jedź dalej i zbieraj pieczątki ➕' : `➕ Odwiedź 5 lokali i zdobądź odznakę „Odkrywca okolicy”! Pieczątki: ${stamps}/5`);
+  if (LOKALNI) showBanner(stamps >= 5 ? '🏅 Masz już odznakę „Odkrywca okolicy”! Jedź dalej — rabaty i pieczątki czekają w lokalach z okolicy' : `Podjeżdżaj do lokali z ikoną Lokalni+ i zbieraj pieczątki: ${stamps}/5 do odznaki „Odkrywca okolicy”`);
   else showBanner(CARS[i].title ? `Jedziemy: ${CARS[i].title}! 🚗` : `Jedziemy autem ${CARS[i].owner === 'Nasza' ? 'taty' : CARS[i].owner}! 🚗`);
 }
 function showMenu() {
@@ -709,7 +726,12 @@ function drawMinimap() {
   }
   g.fillStyle = '#d9d4c7';
   for (const b of MAP.buildings) { g.beginPath(); b.p.forEach((p, i) => { const [x, z] = W(p); i ? g.lineTo(x, z) : g.moveTo(x, z); }); g.fill(); }
-  for (const p of pois) { g.fillStyle = p.done ? '#bbb' : LOKALNI ? '#ff6b57' : POI_STYLE[p.c][1]; g.beginPath(); g.arc(p.x, p.z, 7, 0, 7); g.fill(); }
+  for (const p of pois) {
+    if (LOKALNI && lokalniImg && lokalniImg.complete && lokalniImg.naturalWidth) {
+      g.save(); if (p.done) g.globalAlpha = 0.35;
+      g.drawImage(lokalniImg, p.x - 17, p.z - 17, 34, 34); g.restore(); // ikona Lokalni+ na minimapie
+    } else { g.fillStyle = p.done ? '#bbb' : LOKALNI ? '#f06d51' : POI_STYLE[p.c][1]; g.beginPath(); g.arc(p.x, p.z, 7, 0, 7); g.fill(); }
+  }
   if (!LOKALNI) { g.fillStyle = '#ff9800'; g.fillRect(homeCenter.x - 9, homeCenter.z - 9, 18, 18); }
   // nazwy ulic na minimapie (najbliższe, wzdłuż przebiegu ulicy)
   {
@@ -754,10 +776,10 @@ function stampId(p) { return `${p.n}|${Math.round(p.x)},${Math.round(p.z)}`; }
 function renderStamps() {
   starsEl.textContent = stamps;
   const dots = document.getElementById('stampDots');
-  if (dots) dots.innerHTML = [0, 1, 2, 3, 4].map((i) => `<i class="${i < Math.min(stamps, 5) ? 'on' : ''}">${i < Math.min(stamps, 5) ? '➕' : ''}</i>`).join('') + '<b class="pct">%</b>';
+  if (dots) dots.innerHTML = [0, 1, 2, 3, 4].map((i) => `<i class="${i < Math.min(stamps, 5) ? 'on' : ''}">${i < Math.min(stamps, 5) ? `<img src="${window.LOKALNI_ICON}" alt="">` : ''}</i>`).join('') + '<b class="pct">%</b>';
 }
 if (LOKALNI) {
-  document.querySelector('#starBox .ico').textContent = '➕';
+  document.querySelector('#starBox .ico').innerHTML = `<img src="${window.LOKALNI_ICON}" alt="Lokalni+">`;
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem(STAMP_KEY) || '[]'); } catch (e) { saved = []; }
   for (const p of pois) if (saved.includes(stampId(p))) { p.done = true; p.sprite.material = p.sprite.material.clone(); p.sprite.material.opacity = 0.35; p.sprite.material.transparent = true; }
@@ -773,34 +795,54 @@ if (LOKALNI) {
   const panel = document.createElement('div');
   panel.id = 'badgePanel';
   panel.innerHTML = `<div class="box sticker">
-    <div class="medalion"><span class="med-sun"></span><span class="med-hills"></span><span class="med-plus">➕</span><b class="pct-tag">%</b></div>
-    <div class="stamp-row">${'<i class="on">➕</i>'.repeat(5)}</div>
+    <div class="badge-logo"><img src="${window.LOKALNI_LOGO}" alt="Lokalni+"></div>
+    <div class="stamp-row">${`<i class="on"><img src="${window.LOKALNI_ICON}" alt=""></i>`.repeat(5)}</div>
     <h2>Odkrywca okolicy!</h2>
     <p>Odwiedziłeś 5 lokali na Odolanach i zebrałeś 5 pieczątek. Tak działa Lokalni+:
-       w prawdziwej aplikacji zbierasz pieczątki, kupony i rabaty % w lokalach z Twojej okolicy — a sąsiedzkie akcje dzieją się tuż obok.</p>
+       rabaty i oferty % z kodem QR przy kasie, cyfrowe pieczątki bez papierowych kart
+       i nagrody w lokalach z Twojej okolicy — tylko lokalne biznesy, bez wielkich sieci.
+       A obok lokali akcje sąsiedzkie, bo lokalnie znaczy też: razem.</p>
     <div class="badge-btns">
-      <a class="mbtn go sticker press" href="https://lokalniplus.pl" target="_blank" rel="noopener">Poznaj Lokalni+ ➕</a>
+      <a class="mbtn go sticker press" href="https://lokalniplus.pl" target="_blank" rel="noopener">Poznaj Lokalni+</a>
       <div class="mbtn sticker press" id="badgeClose" tabindex="0">Jadę dalej 🚗</div>
     </div></div>`;
   document.body.appendChild(panel);
   panel.querySelector('#badgeClose').onclick = () => { panel.style.display = 'none'; };
 }
+// informacje o Lokalni+ pokazywane rotacyjnie po zebraniu pieczątki (ogólnie, bez obietnic konkretnych lokali)
+const LOKALNI_INFO = [
+  'W Lokalni+ znajdziesz rabaty i oferty % w lokalach z okolicy — kod QR pokazujesz przy kasie, lokal potwierdza PIN-em.',
+  'Pieczątki są cyfrowe, bez papierowych kart. Każdy lokal ma w aplikacji osobną kartę.',
+  'Gdy zapełnisz kartę pieczątek, nagrodę odbierzesz w tym samym lokalu.',
+  'Wspierasz lokalny biznes: skupiamy lokale z okolicy, bez wielkich sieci.',
+  'Lokalnie znaczy też: razem — obok lokali akcje sąsiedzkie, zbiórki i wydarzenia z okolicy.',
+  'Startujemy na Odolanach, w okolicy ul. Jana Kazimierza. Kolejne okolice wkrótce.',
+  'Dla mieszkańców wszystko jest darmowe, a oferty przeglądasz bez zakładania konta.',
+];
+let stampToastT = 0;
+function showStampToast(p) {
+  const el = document.getElementById('stampToast'); if (!el) return;
+  document.getElementById('stampToastTitle').textContent = `Pieczątka: ${p.n} (${Math.min(stamps, 5)}/5)`;
+  document.getElementById('stampToastText').textContent = LOKALNI_INFO[(stamps - 1) % LOKALNI_INFO.length];
+  el.classList.add('show');
+  clearTimeout(stampToastT); stampToastT = setTimeout(() => el.classList.remove('show'), 4600);
+}
 function collectStamp(p) {
   stamps++;
+  p.sprite.scale.set(3.2, 3.2, 1); // zaliczona ikona mniejsza i przygaszona
   renderStamps();
   try {
     const saved = JSON.parse(localStorage.getItem(STAMP_KEY) || '[]');
     if (!saved.includes(stampId(p))) { saved.push(stampId(p)); localStorage.setItem(STAMP_KEY, JSON.stringify(saved)); }
   } catch (e) { /* localStorage niedostępny - pieczątka liczy się tylko w tej sesji */ }
   ding();
+  showStampToast(p);
   if (stamps === 5 && !badgeShown) {
     badgeShown = true;
     confetti();
     showBanner('🏅 Odznaka „Odkrywca okolicy” zdobyta!');
     const panel = document.getElementById('badgePanel');
-    if (panel) panel.style.display = 'flex';
-  } else {
-    showBanner(`➕ Pieczątka: ${p.n} (${Math.min(stamps, 5)}/5)`);
+    if (panel) setTimeout(() => { document.getElementById('stampToast')?.classList.remove('show'); panel.style.display = 'flex'; }, 1400);
   }
 }
 
@@ -976,7 +1018,10 @@ function loop() {
     camera.lookAt(orbitCenter.x, 10, orbitCenter.z);
     camInit = false;
   }
-  for (const p of pois) p.sprite.position.y = 6.4 + Math.sin(t * 2 + p.x) * 0.6;
+  for (const p of pois) {
+    p.sprite.position.y = 6.4 + Math.sin(t * 2 + p.x) * 0.6;
+    if (LOKALNI && !p.done) { const s = 5.6 + Math.sin(t * 3 + p.x) * 0.35; p.sprite.scale.set(s, s, 1); } // pulsowanie ikony Lokalni+
+  }
   pedestrians.update(playing ? dt : dt * 0.6, playing ? state.x : orbitCenter.x, playing ? state.z : orbitCenter.z, playing ? state.speed : 0);
   if (hornT > 0) hornT -= dt;
   extras.update(dt, t, stars, playing);

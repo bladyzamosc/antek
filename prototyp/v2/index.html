@@ -306,6 +306,72 @@
     #speedBox { right: 16px; bottom: 114px; width: 68px; font-size: 25px; }
     #banner { top: 104px; font-size: 18px; }
   }
+  /* ---------- Lokalni+ wg lokalniplus.pl: Manrope, krem #FAF6F0, atrament #131720,
+     koral #F06D51 / #B8432A, oliwka #5F6B2A, piasek #F9E6CD ---------- */
+  body.lokalni { font-family: 'Manrope', 'Baloo 2', system-ui, sans-serif; color: #131720; }
+  body.lokalni #menu { background: linear-gradient(180deg, #fffcf8 0%, #faf6f0 55%, #f0f2de 100%); }
+  body.lokalni #menu::before { background: #f06d51; box-shadow: 0 0 0 16px rgba(240,109,81,.25), 0 0 70px 34px rgba(240,109,81,.25); }
+  body.lokalni #menu::after { border-top: 10px solid #a7b16c; }
+  body.lokalni .cloud, body.lokalni .cloud::before, body.lokalni .cloud::after { background: #fff; box-shadow: inset 0 0 0 2px #e8e2d9; }
+  #lokalniBrand { display: none; }
+  body.lokalni #lokalniBrand { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  body.lokalni #antek, body.lokalni #logo { display: none; } /* zamiast napisów: prawdziwe logo ze strony */
+  #lokalniBrand .logo-panel { background: #131720; border: 3px solid #131720; border-radius: 24px;
+    box-shadow: 0 6px 0 rgba(19,23,32,.35); padding: 10px 26px 6px; }
+  #lokalniBrand .logo-panel img { display: block; width: min(300px, 68vw); height: auto; }
+  #lokalniBrand h2 { margin: 8px 0 0; font-size: clamp(26px, 5vw, 40px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; text-align: center; }
+  #lokalniBrand h2 .plus { color: #f06d51; }
+  body.lokalni #kicker { border-color: #131720; box-shadow: 0 3px 0 #131720; }
+  body.lokalni #kicker b { color: #b8432a; }
+  body.lokalni #modeToggle { border-color: #131720; box-shadow: 0 4px 0 #131720; }
+  body.lokalni #modeToggle a.on { background: #5f6b2a; color: #fff; }
+  body.lokalni #menuSub { color: #3d4251; font-weight: 600; font-size: 16px; max-width: 640px; }
+  body.lokalni #menu h1 { color: #131720; text-shadow: none; letter-spacing: -.03em; }
+  body.lokalni .car-btn { background: #fff; border-color: #131720; box-shadow: 0 5px 0 #131720; }
+  body.lokalni .car-btn.sel { background: #f9e6cd; outline: 3px solid #f06d51; }
+  body.lokalni .car-btn small { color: #6b7080; }
+  body.lokalni #colorLabel { background: #fff; border: 2px solid #e8e2d9; }
+  body.lokalni .swatch { border-color: #131720; box-shadow: 0 4px 0 #131720; }
+  body.lokalni #goBtn { background: linear-gradient(135deg, #f27e65 0%, #e35a3d 100%); color: #fff;
+    border-color: #131720; box-shadow: 0 6px 0 #131720; letter-spacing: -.02em; }
+  body.lokalni #howto { border-color: #131720; box-shadow: 0 5px 0 #131720; text-align: left; max-width: 760px; }
+  body.lokalni #howto b { color: #b8432a; }
+  #howto .how-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px; margin: 6px 0; }
+  #howto .how-grid span { display: flex; gap: 8px; align-items: flex-start; }
+  #howto .how-grid img { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+  #howto .how-razem { background: #f0f2de; border: 2px solid #a7b16c; border-radius: 14px; padding: 6px 12px; text-align: center; }
+  @media (max-width: 560px) { #howto .how-grid { grid-template-columns: 1fr; } }
+  /* HUD Lokalni+: karta pieczątek jak na stronie */
+  body.lokalni #starBox { background: #fff; color: #131720; border-color: #131720; box-shadow: 0 4px 0 #131720; }
+  body.lokalni #starBox .ico img { width: 30px; height: 30px; display: block; }
+  #stampDots i { overflow: hidden; }
+  #stampDots i img, .stamp-row i img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #stampDots i.on, .stamp-row i.on { border-color: #f06d51; background: #fdece7; }
+  #stampDots .pct { background: #5f6b2a; border-color: #131720; }
+  body.lokalni #banner { border-color: #131720; box-shadow: 0 4px 0 #131720; background: #faf6f0; }
+  body.lokalni .side, body.lokalni .ctl { border-color: #131720; box-shadow: 0 5px 0 #131720; }
+  body.lokalni #bG { background: #5f6b2a; }
+  body.lokalni #bB { background: #fdece7; color: #b8432a; }
+  body.lokalni #minimap { border-color: #131720; box-shadow: 0 4px 0 #131720; }
+  body.lokalni #speedBox { background: #131720; }
+  body.lokalni #speedBox::after { background: #f06d51; }
+  /* toast pieczątki z informacją o Lokalni+ */
+  #stampToast { position: fixed; left: 50%; bottom: 128px; translate: -50% 24px; z-index: 23; width: min(480px, 92vw);
+    display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: #fff; border: 3px solid #131720;
+    border-radius: 20px; box-shadow: 0 6px 0 #131720; opacity: 0; pointer-events: none; transition: opacity .25s, translate .35s var(--pop); }
+  #stampToast.show { opacity: 1; translate: -50% 0; }
+  #stampToast img { width: 54px; height: 54px; flex: none; }
+  #stampToast b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+  #stampToast span { display: block; font-size: 15px; font-weight: 600; color: #3d4251; line-height: 1.35; }
+  #stampToast .pct { margin-left: auto; flex: none; padding: 1px 10px; background: #5f6b2a; color: #fff;
+    border: 3px solid #131720; border-radius: 4px 14px 14px 4px; font-size: 18px; font-weight: 800; transform: rotate(-6deg); }
+  @media (max-width: 560px) { #stampToast { bottom: 112px; } #stampToast b { font-size: 17px; } #stampToast span { font-size: 14px; } }
+  /* panel odznaki w brandingu strony */
+  body.lokalni #badgePanel .box { background: #faf6f0; border-color: #131720; box-shadow: 0 6px 0 #131720; }
+  body.lokalni #badgePanel h2 { letter-spacing: -.03em; }
+  body.lokalni #badgePanel a.mbtn { background: linear-gradient(135deg, #f27e65, #e35a3d); color: #fff; border-color: #131720; box-shadow: 0 6px 0 #131720; }
+  #badgePanel .badge-logo { background: #131720; border-radius: 20px; padding: 10px 22px 4px; display: inline-block; }
+  #badgePanel .badge-logo img { width: min(260px, 64vw); display: block; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -320,6 +386,10 @@
   <div id="kicker">ODOLANY • WOLA • <b>Lokalni+</b></div>
   <div id="antek" aria-label="Antek">ANTEK</div>
   <div id="logo" aria-label="Misja Jana Kazimierza!"></div>
+  <div id="lokalniBrand">
+    <div class="logo-panel"><img id="lokalniLogo" alt="Lokalni+"></div>
+    <h2>Odkrywaj Odolany<span class="plus">!</span></h2>
+  </div>
   <div id="loadMsg">Wczytuję grę…</div>
   <div id="loadCar" aria-hidden="true">
     <svg viewBox="0 0 200 90" width="200" height="90">
@@ -352,6 +422,7 @@
 </div>
 <canvas id="minimap" class="sticker" width="380" height="274"></canvas>
 <div id="banner" class="sticker"></div>
+<div id="stampToast" role="status"><img id="stampToastIco" alt=""><div><b id="stampToastTitle"></b><span id="stampToastText"></span></div><b class="pct">%</b></div>
 
 <div class="ctl sticker press" id="bL" aria-label="w lewo">◀</div>
 <div class="ctl sticker press" id="bR" aria-label="w prawo">▶</div>
@@ -360,6 +431,7 @@
 <div class="ctl sticker press" id="bH" aria-label="klakson">📯</div>
 <div class="side sticker press" id="bM" aria-label="zmień auto">🚗</div>
 
+<script src="lokalni-brand.js?v=v2-2026-12-23-5"></script>
 <script>
   // tryb gry (v2): domyślnie Antek, ?tryb=lokalni = publiczny Lokalni+
   window.LOKALNI = new URLSearchParams(location.search).get('tryb') === 'lokalni';
@@ -369,9 +441,25 @@
     document.getElementById('verBadge').textContent = 'Lokalni+ • wersja 1';
     const a = document.getElementById('antek'); a.textContent = 'Lokalni+'; a.setAttribute('aria-label', 'Lokalni+');
     document.getElementById('logo').setAttribute('aria-label', 'Odkrywaj Odolany!');
-    document.getElementById('menuSub').textContent = 'Startujemy na Odolanach! Odwiedzaj lokalne miejsca, zbieraj pieczątki ➕ i kupony %, żeby zdobyć odznakę „Odkrywca okolicy”.';
+    // font ze strony lokalniplus.pl (Manrope 600/800, osadzony w lokalni-brand.js) - tylko tryb Lokalni+
+    const gf = document.createElement('style');
+    gf.textContent = `@font-face{font-family:Manrope;font-weight:600;font-display:swap;src:url(${window.LOKALNI_FONT600}) format('woff2')}` +
+      `@font-face{font-family:Manrope;font-weight:700 800;font-display:swap;src:url(${window.LOKALNI_FONT800}) format('woff2')}`;
+    document.head.appendChild(gf);
+    document.getElementById('lokalniLogo').src = window.LOKALNI_LOGO;
+    document.getElementById('stampToastIco').src = window.LOKALNI_ICON;
+    document.getElementById('menuSub').textContent = 'Rabaty i pieczątki w lokalach z Twojej okolicy. Startujemy na Odolanach — Wola, Warszawa, okolice ul. Jana Kazimierza.';
     document.getElementById('modePlus').classList.add('on');
-    document.getElementById('howto').innerHTML = '<b>Jak grać?</b> Trzymaj <b>GAZ ▲</b> i skręcaj strzałkami ◀ ▶ — można naraz, dwoma palcami!<br>Podjeżdżaj do lokali z koralowym plusem i zbieraj pieczątki ➕. Pięć lokali = odznaka „Odkrywca okolicy” 🏅';
+    const ico = `<img src="${window.LOKALNI_ICON}" alt="">`;
+    document.getElementById('howto').innerHTML =
+      '<b>Jak to działa?</b> Trzymaj <b>GAZ ▲</b>, skręcaj strzałkami ◀ ▶ (można naraz, dwoma palcami) i podjeżdżaj do lokali z ikoną Lokalni+.' +
+      '<div class="how-grid">' +
+      `<span>${ico}<span><b>Rabaty i oferty %</b> — w aplikacji pokazujesz kod QR przy kasie, lokal potwierdza PIN-em.</span></span>` +
+      `<span>${ico}<span><b>Cyfrowe pieczątki</b> — bez papierowych kart; zapełnisz kartę, odbierzesz nagrodę w lokalu.</span></span>` +
+      `<span>${ico}<span><b>Bez konta na start</b> — oferty przeglądasz bez logowania, a dla mieszkańców wszystko jest darmowe.</span></span>` +
+      `<span>${ico}<span><b>Tylko lokalne biznesy</b> — skupiamy lokale z okolicy, bez wielkich sieci.</span></span>` +
+      '</div>' +
+      '<div class="how-razem"><b>Lokalnie znaczy też: razem</b> — obok lokali akcje sąsiedzkie: zbiórki, pomoc i wydarzenia z okolicy. Pięć pieczątek w grze = odznaka „Odkrywca okolicy”.</div>';
   } else {
     document.getElementById('menuSub').textContent = 'Rodzinna przejażdżka po Odolanach: telefony, gwiazdki i ulubione miejsca Antka.';
     document.getElementById('modeFamily').classList.add('on');
@@ -388,7 +476,7 @@
 <script>
   // Wersja gry - zmieniana przy każdej publikacji (tools/publish.sh). Każdy plik gry dostaje ?v=wersja,
   // więc telefon po aktualizacji od razu pobiera nowe pliki zamiast starych z pamięci podręcznej.
-  window.GAME_V = 'v2-2026-12-23-4'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
+  window.GAME_V = 'v2-2026-12-23-5'; // wersja folderu v2/ (publish.sh podbija tylko wersję główną)
   (() => {
     const v = '?v=' + window.GAME_V, imports = {};
     for (const m of ['buildings', 'cars', 'chunks', 'details', 'estakada', 'extras', 'fuel', 'kw-streets', 'logos', 'map-edits', 'missions',
